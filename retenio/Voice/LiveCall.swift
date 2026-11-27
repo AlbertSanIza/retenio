@@ -32,8 +32,9 @@ final class LiveCall {
     @ObservationIgnored private var inputEndMS: Double = 0
     @ObservationIgnored private var latestSpeechStartMS: Double?
     @ObservationIgnored private var delegationOffsets: [String: Double] = [:]
+    private var previewMode = false
     private let audio = VoiceAudio()
-    private let systemCall: SystemCall
+    private let systemCall: SystemCall?
     private let logger = Logger(subsystem: "com.albertsaniza.retenio", category: "LiveCall")
     private var socket: URLSessionWebSocketTask?
     private var session: URLSession?
@@ -48,13 +49,13 @@ final class LiveCall {
 
     @ObservationIgnored private var audioNotifications: AnyCancellable?
 
-    init() {
-        systemCall = SystemCall(prepareAudio: { [audio] in try await audio.prepareSession() })
-        systemCall.onEnd = { [weak self] in self?.finishCall() }
-        systemCall.onFailure = { [weak self] in
+    init(previewOnly: Bool = false) {
+        systemCall = previewOnly ? nil : SystemCall(prepareAudio: { [audio] in try await audio.prepareSession() })
+        systemCall?.onEnd = { [weak self] in self?.finishCall() }
+        systemCall?.onFailure = { [weak self] in
             self?.fail("The system interrupted the call. Please try again.")
         }
-        systemCall.onMute = { [weak self] muted in
+        systemCall?.onMute = { [weak self] muted in
             guard let self, self.phase == .connecting || self.phase == .connected else { return }
             self.isMuted = muted
             if muted { self.inputLevel = 0 }
@@ -62,12 +63,29 @@ final class LiveCall {
         }
         let center = NotificationCenter.default
         audioNotifications = center.publisher(for: AVAudioSession.mediaServicesWereResetNotification)
-            .merge(with: center.publisher(for: AVAudioSession.routeChangeNotification))
+            .merge(
+                with: center.publisher(for: AVAudioSession.routeChangeNotification),
+                center.publisher(for: AVAudioSession.didBecomeInactiveNotification),
+            )
             .receive(on: RunLoop.main)
             .sink { [weak self] notification in
                 guard let self else { return }
                 switch notification.name {
+                case AVAudioSession.didBecomeInactiveNotification:
+                    // Playback-only previews have no CallKit activation callbacks.
+                    if self.previewMode,
+                        let context = notification.userInfo?[AVAudioSession.deactivationContextKey] as? AVAudioSession.DeactivationContext,
+                        context.source == .system
+                    {
+                        self.end()
+                    }
                 case AVAudioSession.routeChangeNotification:
+                    if self.previewMode,
+                        let raw = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+                        AVAudioSession.RouteChangeReason(rawValue: raw) == .oldDeviceUnavailable
+                    {
+                        self.end()
+                    }
                     self.updateProximityMonitoring()
                     self.isSpeaker = AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .builtInSpeaker }
                 default:
@@ -76,9 +94,9 @@ final class LiveCall {
             }
     }
 
-    func start() {
-        guard phase == .idle else { return }
-        guard AVAudioApplication.shared.recordPermission == .granted else {
+    func start(preview: Bool = false) {
+        guard phase == .idle, preview == (systemCall == nil) else { return }
+        guard preview || AVAudioApplication.shared.recordPermission == .granted else {
             errorMessage = "Enable microphone access for Retenio in Settings."
             return
         }
@@ -91,8 +109,9 @@ final class LiveCall {
         refreshActivityStatus()
         cardTools = CardTools()
         phase = .connecting
-        isMuted = false
-        audio.setMuted(false)
+        isMuted = preview
+        previewMode = preview
+        audio.setMuted(preview)
         isSpeaker = AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .builtInSpeaker }
         callID = UUID()
         let id = callID
@@ -101,15 +120,18 @@ final class LiveCall {
             guard !Task.isCancelled, self?.callID == id, self?.phase == .connecting else { return }
             self?.fail("The call couldn't connect. Check your connection and try again.")
         }
+        let startEvent = preview ? LiveSessionConfiguration.previewEvent : LiveSessionConfiguration.startEvent
         connectionTask = Task { [weak self] in
             guard let self, self.callID == id, !Task.isCancelled else { return }
             do {
-                try await systemCall.start(id: id)
+                try await audio.reserveSession()
+                guard callID == id, phase == .connecting, !Task.isCancelled else { return }
+                try await systemCall?.start(id: id)
             } catch {
                 guard callID == id, phase == .connecting, !Task.isCancelled else { return }
                 let failure = error as NSError
                 logger.error("System call start failed: domain=\(failure.domain, privacy: .public), code=\(failure.code)")
-                fail("Couldn't start the system call. Please try again.")
+                fail((error as? VoiceAudio.AudioError)?.localizedDescription ?? "Couldn't start the system call. Please try again.")
                 return
             }
             guard callID == id, phase == .connecting, !Task.isCancelled else { return }
@@ -122,7 +144,7 @@ final class LiveCall {
             self.socket = socket
             socket.resume()
             do {
-                try await send(LiveSessionConfiguration.startEvent, id: id)
+                try await send(startEvent, id: id)
                 while !Task.isCancelled {
                     let message = try await socket.receive()
                     guard callID == id else { return }
@@ -160,6 +182,7 @@ final class LiveCall {
             guard phase == .connecting else { return }
             let (stream, continuation) = AsyncStream<Data>.makeStream(bufferingPolicy: .bufferingOldest(50))
             try await audio.start(
+                captureInput: !previewMode,
                 onPCM: { [weak self] data in
                     if case .dropped = continuation.yield(data) {
                         continuation.finish()
@@ -197,9 +220,10 @@ final class LiveCall {
                 continuation.finish()
                 return
             }
+            audio.setMuted(isMuted)
             phase = .connected
             isSpeaker = AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .builtInSpeaker }
-            systemCall.connected()
+            systemCall?.connected()
             startedAt = .now
             timeoutTask?.cancel()
             sendTask = Task { [weak self] in
@@ -439,7 +463,7 @@ final class LiveCall {
 
     func toggleMute() {
         guard phase == .connected else { return }
-        systemCall.setMuted(!isMuted)
+        systemCall?.setMuted(!isMuted)
     }
 
     func toggleSpeaker() {
@@ -457,10 +481,29 @@ final class LiveCall {
         }
     }
 
+    func endPreviewAfterPlayback() async {
+        guard previewMode, phase == .connected, let startedAt else { return }
+        let id = callID
+        let deadline = ContinuousClock.now.advanced(by: .seconds(15))
+        while !Task.isCancelled, callID == id, phase == .connected {
+            let finished = await audio.farewellFinished(after: startedAt)
+            guard !Task.isCancelled, callID == id, phase == .connected else { return }
+            if finished || ContinuousClock.now >= deadline {
+                end()
+                return
+            }
+            do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+        }
+    }
+
     func end() {
         guard phase != .idle, phase != .ending else { return }
         // Cancellation can happen before the system call has started.
-        if !systemCall.end() { cleanup() }
+        if previewMode {
+            finishCall()
+        } else if systemCall?.end() != true {
+            cleanup()
+        }
     }
 
     private func finishCall() {
@@ -493,7 +536,7 @@ final class LiveCall {
         cleanup()
     }
     private func cleanup() {
-        systemCall.finish(reason: errorMessage == nil ? .remoteEnded : .failed)
+        systemCall?.finish(reason: errorMessage == nil ? .remoteEnded : .failed)
         callID = UUID()
         cancelHangup()
         reviewTask?.cancel()
