@@ -25,13 +25,16 @@ nonisolated final class VoiceAudio: @unchecked Sendable {
     private var pendingAudio: [PendingAudio] = []
     private let playbackFormat = AVAudioFormat(standardFormatWithSampleRate: 24_000, channels: 1)!
     private var onLevel: (@Sendable (Float) -> Void)?
+    private var onInputLevel: (@Sendable (Float) -> Void)?
 
     func start(
         onPCM: (@Sendable (Data) -> Void)? = nil, onLevel: @escaping @Sendable (Float) -> Void,
+        onInputLevel: (@Sendable (Float) -> Void)? = nil,
         onFailure: @escaping @Sendable (String) -> Void,
     ) async throws {
         try await perform {
             self.stopOnQueue()
+            self.onInputLevel = onInputLevel
             self.onLevel = onLevel
             self.onPCM = onPCM
             self.onFailure = onFailure
@@ -114,6 +117,8 @@ nonisolated final class VoiceAudio: @unchecked Sendable {
     private func installMicrophoneTap() throws {
         guard let engine else { throw AudioError.unavailable }
         let onPCM = onPCM
+        let onInputLevel = onInputLevel
+        let lastInputLevel = OSAllocatedUnfairLock(initialState: Float(-1))
         let input = engine.inputNode
         let inputFormat = input.outputFormat(forBus: 0)
         guard inputFormat.sampleRate > 0,
@@ -125,6 +130,16 @@ nonisolated final class VoiceAudio: @unchecked Sendable {
         }
         let muteGate = muted
         try input.__installTap(onBus: 0, bufferSize: 2048, format: inputFormat, error: ()) { buffer, _ in
+            if let onInputLevel, let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 {
+                let values = UnsafeBufferPointer(start: samples, count: Int(buffer.frameLength))
+                let level = muteGate.withLock { $0 } ? 0 : min(1, vDSP.rootMeanSquare(values) * 6)
+                let changed = lastInputLevel.withLock { previous in
+                    guard previous != level else { return false }
+                    previous = level
+                    return true
+                }
+                if changed { onInputLevel(level) }
+            }
             guard let onPCM else { return }
             let capacity = AVAudioFrameCount(Double(buffer.frameLength) * 24_000 / inputFormat.sampleRate) + 32
             guard let output = AVAudioPCMBuffer(pcmFormat: wireFormat, frameCapacity: capacity) else { return }
@@ -252,6 +267,7 @@ nonisolated final class VoiceAudio: @unchecked Sendable {
         player = nil
         queuedFrames = 0
         onLevel = nil
+        onInputLevel = nil
         // CallKit owns activation and deactivation of the call's audio session.
     }
 
