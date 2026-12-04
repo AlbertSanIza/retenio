@@ -10,7 +10,6 @@ nonisolated final class VoiceAudio: @unchecked Sendable {
     private let muted = OSAllocatedUnfairLock(initialState: false)
     private var engine: AVAudioEngine?
     private var player: AVAudioPlayerNode?
-    private var sessionActive = false
     private let logger = Logger(subsystem: "com.albertsaniza.retenio", category: "VoiceAudio")
     private var completedFrames = 0
     private var queuedFrames = 0
@@ -40,22 +39,22 @@ nonisolated final class VoiceAudio: @unchecked Sendable {
         }
     }
 
+    func prepareSession() async throws {
+        try await perform {
+            let session = AVAudioSession.sharedInstance()
+            #if targetEnvironment(simulator)
+                // The simulator uses the Mac's audio devices, not iPhone voice-processing routes.
+                try session.setCategory(.playAndRecord, mode: .default)
+            #else
+                try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetoothHFP])
+            #endif
+            // Keep button feedback available during capture; haptics must not prevent a call from starting.
+            try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
+        }
+    }
+
     private func startOnQueue() throws {
-        muted.withLock { $0 = false }
         let session = AVAudioSession.sharedInstance()
-        #if targetEnvironment(simulator)
-            // The simulator uses the Mac's audio devices, not iPhone voice-processing routes.
-            try session.setCategory(.playAndRecord, mode: .default)
-        #else
-            try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetoothHFP])
-        #endif
-        // Keep button feedback available during capture; haptics must not prevent a call from starting.
-        try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
-        try session.setActive(true)
-        sessionActive = true
-        #if !targetEnvironment(simulator)
-            try session.overrideOutputAudioPort(.speaker)
-        #endif
         let engine = AVAudioEngine()
         self.engine = engine
         // Create both I/O nodes before switching their shared audio unit to voice processing.
@@ -63,6 +62,7 @@ nonisolated final class VoiceAudio: @unchecked Sendable {
         let input = engine.inputNode
         #if !targetEnvironment(simulator)
             try input.setVoiceProcessingEnabled(true)
+            input.isVoiceProcessingInputMuted = muted.withLock { $0 }
         #endif
         try installMicrophoneTap()
         let player = AVAudioPlayerNode()
@@ -252,12 +252,7 @@ nonisolated final class VoiceAudio: @unchecked Sendable {
         player = nil
         queuedFrames = 0
         onLevel = nil
-        // A first start (or repeated stop) has no session to deactivate. Keep this
-        // separate from engine lifetime so a failure after activation still releases it.
-        if sessionActive {
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-            sessionActive = false
-        }
+        // CallKit owns activation and deactivation of the call's audio session.
     }
 
     private func diagnose(_ message: String) {
