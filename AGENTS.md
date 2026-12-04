@@ -12,6 +12,6 @@
 
 - Keep only the app entry point and main screen at the source root. Group implementation files by responsibility: Audio, Voice, Components, Appearance, Library, Settings, and Connections.
 - When moving or deleting a file in a stack, propagate the change through every open dependent PR. Compare old and new paths so newer implementations are preserved and duplicate source files are removed.
-- Before handing back a restacked change, run the source-layout check and build each affected layer; run regression tests at the stack tip. Do not treat a successful build of one layer as validation of its descendants.
+- Before handing back a restacked change, review file placement and build each affected layer; run regression tests at the stack tip. Do not treat a successful build of one layer as validation of its descendants.
 
 - Write development scripts in TypeScript and run them with Bun; prefer Bun’s native APIs.
