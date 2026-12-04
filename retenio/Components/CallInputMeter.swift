@@ -19,19 +19,14 @@ struct InputVoiceMeter: View {
 
     var body: some View {
         let intensity = muted || !level.isFinite ? 0 : Double(max(0, min(1, level)))
-        HStack(spacing: 10) {
-            Image(systemName: muted ? "mic.slash.fill" : "mic.fill")
-                .font(.caption)
-                .frame(width: 18)
-            HStack(spacing: 3) {
-                ForEach(0..<13) { index in
-                    let envelope = 1 - Double(abs(index - 6)) / 8
-                    Capsule()
-                        .frame(width: 4, height: reduceMotion ? 3 : 3 + 17 * intensity * envelope)
-                }
+        HStack(spacing: 3) {
+            ForEach(0..<13) { index in
+                let envelope = 1 - Double(abs(index - 6)) / 8
+                Capsule()
+                    .frame(width: 4, height: reduceMotion ? 3 : 3 + 17 * intensity * envelope)
             }
-            .frame(height: 22)
         }
+        .frame(height: 22)
         .foregroundStyle(muted ? Color.white.opacity(0.4) : RetenioTheme.inputVoice.opacity(0.45 + 0.55 * intensity))
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: intensity)
         .accessibilityElement(children: .ignore)
