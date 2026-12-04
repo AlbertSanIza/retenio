@@ -6,9 +6,12 @@ struct CallDetails: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                Text(title).font(.subheadline.weight(.medium)).foregroundStyle(RetenioTheme.accent)
+                if let title {
+                    Text(title).font(.subheadline.weight(.medium))
+                        .foregroundStyle(call.activityStatus == .delayed ? RetenioTheme.inputVoice : RetenioTheme.accent)
+                }
                 if !call.activity.userCaption.isEmpty {
-                    Text(call.activity.userCaption).foregroundStyle(.white.opacity(0.55))
+                    Text(call.activity.userCaption).foregroundStyle(RetenioTheme.inputVoice.opacity(0.85))
                 }
                 if !call.activity.assistantCaption.isEmpty {
                     Text(call.activity.assistantCaption).foregroundStyle(.white)
@@ -25,12 +28,11 @@ struct CallDetails: View {
         }
     }
 
-    private var title: String {
+    private var title: String? {
         if call.phase == .connecting { return "Connecting…" }
         if call.phase == .ending { return "See you next time" }
         switch call.activityStatus {
-        case .speaking: return "Speaking"
-        case .listening: return call.isMuted ? "Microphone muted" : "Listening"
+        case .speaking, .listening: return call.isMuted ? "Microphone muted" : nil
         case .searching: return "Searching the web"
         case .reviewing: return "Finding your next question"
         case .saving: return "Saving your review"

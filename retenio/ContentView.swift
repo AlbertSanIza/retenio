@@ -43,6 +43,7 @@ struct ContentView: View {
                 CallVisual(active: call.phase == .connecting || isConnected, connected: isConnected) {
                     CallWaveform(call: call)
                 }
+                .accessibilityValue(isConnected ? (call.activityStatus == .speaking ? "Retenio is speaking" : "Retenio is quiet") : "")
                 .frame(width: 240, height: 140)
                 .scaleEffect(min(width / 280, visualHeight / 140))
                 .position(x: width / 2, y: voiceY)
@@ -53,24 +54,29 @@ struct ContentView: View {
                 }
             }
         } controls: {
-            CallControlGroup(showOrigin: permissionTitle == nil, connected: isConnected) { namespace in
-                HStack {
-                    CallControl(
-                        symbol: "speaker.wave.2.fill", title: "Audio",
-                        selected: call.isSpeaker, visible: isConnected, namespace: namespace,
-                    ) { call.toggleSpeaker() }
-                    Spacer(minLength: 8)
-                    CallControl(
-                        symbol: "mic.slash.fill", title: "Mute", selected: call.isMuted,
-                        visible: isConnected, namespace: namespace,
-                    ) { call.toggleMute() }
+            VStack(spacing: 12) {
+                CallInputMeter(call: call)
+                    .opacity(isConnected ? 1 : 0)
+                    .accessibilityHidden(!isConnected)
+                CallControlGroup(showOrigin: permissionTitle == nil, connected: isConnected) { namespace in
+                    HStack {
+                        CallControl(
+                            symbol: "speaker.wave.2.fill", title: "Audio",
+                            selected: call.isSpeaker, visible: isConnected, namespace: namespace,
+                        ) { call.toggleSpeaker() }
+                        Spacer(minLength: 8)
+                        CallControl(
+                            symbol: "mic.slash.fill", title: "Mute", selected: call.isMuted,
+                            visible: isConnected, namespace: namespace,
+                        ) { call.toggleMute() }
+                    }
+                } primary: { width in
+                    CallToggleButton(
+                        active: call.isPresentingCall, disabled: requestingMicrophone || call.phase == .ending,
+                        permissionTitle: permissionTitle, expandedWidth: width, action: performPrimaryAction,
+                    )
+                    .accessibilityLabel(permissionTitle ?? (call.phase == .connecting ? "Cancel call" : (call.isPresentingCall ? "End call" : "Start call")))
                 }
-            } primary: { width in
-                CallToggleButton(
-                    active: call.isPresentingCall, disabled: requestingMicrophone || call.phase == .ending,
-                    permissionTitle: permissionTitle, expandedWidth: width, action: performPrimaryAction,
-                )
-                .accessibilityLabel(permissionTitle ?? (call.phase == .connecting ? "Cancel call" : (call.isPresentingCall ? "End call" : "Start call")))
             }
         }
         .animation(reduceMotion ? nil : .smooth(duration: 0.45), value: microphonePermission)

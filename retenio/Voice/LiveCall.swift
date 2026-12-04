@@ -16,6 +16,7 @@ final class LiveCall {
     private(set) var isSpeaker = false
     private(set) var startedAt: Date?
     private(set) var level: Float = 0
+    private(set) var inputLevel: Float = 0
     var errorMessage: String?
     var isPresentingCall: Bool { phase != .idle }
     private(set) var activity = CallActivity()
@@ -45,6 +46,7 @@ final class LiveCall {
         systemCall.onMute = { [weak self] muted in
             guard let self, self.phase == .connecting || self.phase == .connected else { return }
             self.isMuted = muted
+            if muted { self.inputLevel = 0 }
             self.audio.setMuted(muted)
         }
         let center = NotificationCenter.default
@@ -165,6 +167,12 @@ final class LiveCall {
                             if audible { self.activity.awaitingReplySince = nil } else { self.activity.lastAudible = .now }
                             self.refreshActivityStatus()
                         }
+                    }
+                },
+                onInputLevel: { [weak self] value in
+                    Task { @MainActor [weak self] in
+                        guard let self, self.callID == id, self.phase == .connecting || self.phase == .connected else { return }
+                        self.inputLevel = self.isMuted ? 0 : value
                     }
                 },
                 onFailure: { [weak self] message in
@@ -327,6 +335,7 @@ final class LiveCall {
         phase = .idle
         startedAt = nil
         level = 0
+        inputLevel = 0
         activity = CallActivity()
         refreshActivityStatus()
     }
