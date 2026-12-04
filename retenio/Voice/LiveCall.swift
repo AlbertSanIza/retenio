@@ -13,13 +13,13 @@ final class LiveCall {
         didSet { updateProximityMonitoring() }
     }
     private(set) var isMuted = false
-    private(set) var isSpeaker = true
+    private(set) var isSpeaker = false
     private(set) var startedAt: Date?
     private(set) var level: Float = 0
     var errorMessage: String?
     var isPresentingCall: Bool { phase != .idle }
     private let audio = VoiceAudio()
-    private let systemCall = SystemCall()
+    private let systemCall: SystemCall
     private let logger = Logger(subsystem: "com.albertsaniza.retenio", category: "LiveCall")
     private var socket: URLSessionWebSocketTask?
     private var session: URLSession?
@@ -35,37 +35,28 @@ final class LiveCall {
     @ObservationIgnored private var audioNotifications: AnyCancellable?
 
     init() {
+        systemCall = SystemCall(prepareAudio: { [audio] in try await audio.prepareSession() })
         systemCall.onEnd = { [weak self] in self?.finishCall() }
+        systemCall.onFailure = { [weak self] in
+            self?.fail("The system interrupted the call. Please try again.")
+        }
         systemCall.onMute = { [weak self] muted in
             guard let self, self.phase == .connecting || self.phase == .connected else { return }
             self.isMuted = muted
             self.audio.setMuted(muted)
         }
         let center = NotificationCenter.default
-        audioNotifications = center.publisher(for: AVAudioSession.didBecomeInactiveNotification)
-            .merge(
-                with: center.publisher(for: AVAudioSession.mediaServicesWereResetNotification),
-                center.publisher(for: AVAudioSession.routeChangeNotification),
-            )
+        audioNotifications = center.publisher(for: AVAudioSession.mediaServicesWereResetNotification)
+            .merge(with: center.publisher(for: AVAudioSession.routeChangeNotification))
             .receive(on: RunLoop.main)
             .sink { [weak self] notification in
                 guard let self else { return }
                 switch notification.name {
-                case AVAudioSession.didBecomeInactiveNotification:
-                    if let context = notification.userInfo?[AVAudioSession.deactivationContextKey] as? AVAudioSession.DeactivationContext,
-                        context.source == .system
-                    {
-                        self.end()
-                    }
                 case AVAudioSession.routeChangeNotification:
-                    if let raw = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
-                        AVAudioSession.RouteChangeReason(rawValue: raw) == .oldDeviceUnavailable
-                    {
-                        self.end()
-                    }
                     self.updateProximityMonitoring()
                     self.isSpeaker = AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .builtInSpeaker }
-                default: self.end()
+                default:
+                    if self.isPresentingCall { self.fail("The audio system restarted. Please start a new call.") }
                 }
             }
     }
@@ -84,7 +75,7 @@ final class LiveCall {
         phase = .connecting
         isMuted = false
         audio.setMuted(false)
-        isSpeaker = true
+        isSpeaker = AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .builtInSpeaker }
         callID = UUID()
         let id = callID
         timeoutTask = Task { [weak self] in
@@ -95,8 +86,6 @@ final class LiveCall {
         connectionTask = Task { [weak self] in
             guard let self, self.callID == id, !Task.isCancelled else { return }
             do {
-                try await audio.prepareSession()
-                guard callID == id, phase == .connecting, !Task.isCancelled else { return }
                 try await systemCall.start(id: id)
             } catch {
                 guard callID == id, phase == .connecting, !Task.isCancelled else { return }
@@ -274,7 +263,7 @@ final class LiveCall {
 
     func end() {
         guard phase != .idle, phase != .ending else { return }
-        // Cancellation can happen while preparing audio, before CallKit has a call.
+        // Cancellation can happen before the system call has started.
         if !systemCall.end() { cleanup() }
     }
 

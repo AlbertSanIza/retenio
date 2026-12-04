@@ -55,9 +55,6 @@ nonisolated final class VoiceAudio: @unchecked Sendable {
 
     private func startOnQueue() throws {
         let session = AVAudioSession.sharedInstance()
-        #if !targetEnvironment(simulator)
-            try session.overrideOutputAudioPort(.speaker)
-        #endif
         let engine = AVAudioEngine()
         self.engine = engine
         // Create both I/O nodes before switching their shared audio unit to voice processing.
