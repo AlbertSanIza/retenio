@@ -1,6 +1,9 @@
 {
     "cSpell.language": "en",
     "cSpell.words": ["Retenio"],
+    "editor.codeActionsOnSave": {
+        "source.fixAll": "explicit"
+    },
     "editor.defaultFormatter": "esbenp.prettier-vscode",
     "editor.formatOnSave": true,
     "editor.guides.bracketPairs": "active",
@@ -11,6 +14,9 @@
         "strings": "on"
     },
     "editor.suggestOnTriggerCharacters": true,
+    "files.associations": {
+        "*.css": "tailwindcss"
+    },
     "files.insertFinalNewline": true,
     "files.readonlyInclude": {
         "**/bun.lock": true
@@ -27,6 +33,7 @@
     "search.exclude": {
         "**/bun.lock": true
     },
+    "tailwindCSS.classFunctions": ["cn", "clsx", "cva", "twMerge", "tw\\.[a-z-]+"],
     "window.density.layout": "compact",
     "workbench.browser.openLocalhostLinks": false,
     "workbench.iconTheme": "material-icon-theme",
