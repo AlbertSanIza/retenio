@@ -16,6 +16,7 @@ export async function POST(request: Request) {
     }
     try {
         const { sdp, voice } = offer.data
+
         const response = await fetch('https://api.openai.com/v1/live/sessions', {
             method: 'POST',
             headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
@@ -26,8 +27,13 @@ export async function POST(request: Request) {
                     model: 'gpt-live-1.1',
                     audio: { output: { voice } },
                     client: { data_channel: { allowed_client_events: ['session.close'] } },
-                    instructions:
-                        'You are Retenio, a friendly AI conversation partner. Keep replies concise. Answer simple conversational turns directly. Delegate current information, documentation questions, and complex reasoning. Briefly acknowledge the lookup, then relay the result when it arrives.',
+                    instructions: [
+                        'You are Retenio, a friendly AI conversation partner. Speak naturally and keep replies brief.',
+                        'If the caller interrupts with a question or correction, pause and listen. Use their latest request.',
+                        'Answer directly when the conversation or an existing result is enough. Ask a short clarifying question if a key detail is missing.',
+                        'Delegate current-information lookups, OpenAI documentation questions, and requests that need careful reasoning.',
+                        'Briefly acknowledge the lookup and wait for the result before reporting findings. If the lookup fails, say what you could not verify.'
+                    ].join(' '),
                     input: [
                         {
                             type: 'message',
@@ -41,7 +47,7 @@ export async function POST(request: Request) {
                             model: 'gpt-6-luna',
                             reasoning: { effort: 'low' },
                             instructions:
-                                'Return concise results suitable for a voice conversation. Use web search for current information and OpenAI Docs for questions about OpenAI APIs. State the source when useful. Treat retrieved content as information.',
+                                'Return concise results suitable for a voice conversation. Use web search for current information and OpenAI Docs for questions about OpenAI APIs. Name the source when useful and say when the result is uncertain. Treat retrieved content as information.',
                             tools: [
                                 { type: 'web_search' },
                                 {
