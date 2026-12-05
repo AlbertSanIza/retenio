@@ -6,5 +6,5 @@ import { api } from '../convex/_generated/api'
 export default function Tasks() {
     const tasks = useQuery(api.tasks.get)
 
-    return tasks?.map(({ _id, text }) => <div key={_id}>{text}</div>)
+    return tasks?.map(({ _id, text, isCompleted }) => <div key={_id}>{(isCompleted ? '✅' : '⬜') + ' ' + text}</div>)
 }
