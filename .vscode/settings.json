@@ -5,6 +5,12 @@
     "editor.formatOnSave": true,
     "editor.guides.bracketPairs": "active",
     "editor.linkedEditing": true,
+    "editor.quickSuggestions": {
+        "comments": "off",
+        "other": "on",
+        "strings": "on"
+    },
+    "editor.suggestOnTriggerCharacters": true,
     "window.density.layout": "compact",
     "workbench.browser.openLocalhostLinks": false,
     "workbench.iconTheme": "material-icon-theme",
