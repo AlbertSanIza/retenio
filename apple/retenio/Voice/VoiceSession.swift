@@ -61,7 +61,6 @@ final class VoiceSession: NSObject {
         let answer = try await backend.answer(for: sdp, voice: voice)
         try Task.checkCancellation()
         try await peer.setRemoteDescription(RTCSessionDescription(type: .answer, sdp: answer))
-        Self.logger.notice("Applied WebRTC answer")
     }
 
     func setMuted(_ muted: Bool) {
@@ -106,8 +105,8 @@ final class VoiceSession: NSObject {
 extension VoiceSession: RTCPeerConnectionDelegate, RTCDataChannelDelegate {
     nonisolated func dataChannel(_ dataChannel: RTCDataChannel, didReceiveMessageWith buffer: RTCDataBuffer) {
         guard let event = try? JSONDecoder().decode(Event.self, from: buffer.data) else { return }
-        if ["session.started", "session.closed", "error"].contains(event.type) {
-            Self.logger.notice("Voice event: \(event.type, privacy: .public)")
+        if event.type == "error" {
+            Self.logger.error("GPT Live reported a session error")
         }
         Task { @MainActor [weak self] in self?.onEvent?(event) }
     }
@@ -115,14 +114,13 @@ extension VoiceSession: RTCPeerConnectionDelegate, RTCDataChannelDelegate {
     nonisolated func dataChannelDidChangeState(_ dataChannel: RTCDataChannel) {
         Task { @MainActor [weak self] in
             guard let self, let events else { return }
-            Self.logger.notice("WebRTC event channel state: \(events.readyState.rawValue)")
             if events.readyState == .closed { onDisconnect?() }
         }
     }
 
     nonisolated func peerConnection(_ peerConnection: RTCPeerConnection, didChange newState: RTCPeerConnectionState) {
-        Self.logger.notice("WebRTC peer state: \(newState.rawValue)")
         guard newState == .failed || newState == .closed else { return }
+        if newState == .failed { Self.logger.error("WebRTC peer connection failed") }
         Task { @MainActor [weak self] in self?.onDisconnect?() }
     }
 
