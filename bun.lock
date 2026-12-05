@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "t3-2568bdb1-c164246d70db2055",
+      "name": "retenio",
       "devDependencies": {
         "@types/bun": "latest",
         "husky": "^9.1.7",
@@ -11,9 +11,6 @@
         "prettier": "^3.10.2",
         "prettier-plugin-organize-imports": "^4.3.0",
         "prettier-plugin-tailwindcss": "^0.8.1",
-      },
-      "peerDependencies": {
-        "typescript": "^7.0.2",
       },
     },
   },
