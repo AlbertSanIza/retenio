@@ -1,7 +1,7 @@
 import { openai } from '@ai-sdk/openai'
 import { z } from 'zod'
 
-const offer = z.object({
+const offerSchema = z.object({
     sdp: z
         .string()
         .max(65_536)
@@ -11,11 +11,11 @@ const offer = z.object({
 })
 
 export async function POST(request: Request) {
-    const result = offer.safeParse(await request.json().catch(() => null))
-    if (!result.success) {
+    const offer = offerSchema.safeParse(await request.json())
+    if (!offer.success) {
         return Response.json({ error: 'A WebRTC audio offer and a supported voice are required.' }, { status: 400 })
     }
-    const { sdp, voice } = result.data
+    const { sdp, voice } = offer.data
     try {
         const answer = await openai.experimental_realtime('gpt-live-1.1', { api: 'live' }).doCreateWebRTCSession({
             sdp,
