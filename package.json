@@ -13,5 +13,8 @@
         "prettier": "^3.10.2",
         "prettier-plugin-organize-imports": "^4.3.0",
         "prettier-plugin-tailwindcss": "^0.8.1"
-    }
+    },
+    "workspaces": [
+        "packages/web"
+    ]
 }
