@@ -15,6 +15,7 @@
     },
     "dependencies": {
         "@ai-sdk/openai": "4.0.130",
+        "@modelcontextprotocol/client": "2.4.0",
         "next": "16.5.0",
         "react": "19.3.1",
         "react-dom": "19.3.1",

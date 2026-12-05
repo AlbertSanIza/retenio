@@ -3,6 +3,8 @@ import SwiftUI
 struct SettingsView: View {
     @Bindable var settings = AppSettings.shared
     @Environment(\.dismiss) private var dismiss
+    @State private var featureRequestInvite = AppSettings.shared.featureRequestInvite
+    @State private var inviteSaveFailed = false
 
     var body: some View {
         NavigationStack {
@@ -37,6 +39,16 @@ struct SettingsView: View {
                         "Your choice applies to new calls."
                     )
                 }
+
+                Section {
+                    SecureField("Invite code", text: $featureRequestInvite)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                } header: {
+                    Text("Feature requests")
+                } footer: {
+                    Text("Enter an invite to send feature requests during calls.")
+                }
             }
             .navigationTitle("Settings")
             .preferredColorScheme(.dark)
@@ -44,10 +56,17 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
+                        guard featureRequestInvite == settings.featureRequestInvite || settings.saveFeatureRequestInvite(featureRequestInvite) else {
+                            inviteSaveFailed = true
+                            return
+                        }
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
                         dismiss()
                     }
                 }
+            }
+            .alert("Could not save the invite", isPresented: $inviteSaveFailed) {
+                Button("OK", role: .cancel) {}
             }
         }
     }
