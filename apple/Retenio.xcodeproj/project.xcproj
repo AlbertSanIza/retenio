@@ -55,6 +55,7 @@
         "DEVELOPMENT_TEAM": "29T8632JNF",
         "ENABLE_PREVIEWS": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "Info.plist",
         "INFOPLIST_KEY_CFBundleDisplayName": "Retenio",
         "INFOPLIST_KEY_NSMicrophoneUsageDescription": "Retenio uses your microphone for live conversations with AI.",
         "INFOPLIST_KEY_ITSAppUsesNonExemptEncryption": "NO",
