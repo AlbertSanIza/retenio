@@ -115,6 +115,14 @@ struct CallControl: View {
     @Environment(\.controlSize) private var controlSize
     @Namespace private var glassNamespace
 
+    private var accessibilityValue: String {
+        switch title {
+        case "Audio": selected ? "Speaker" : "Default route"
+        case "Mute": selected ? "Muted" : "Microphone on"
+        default: ""
+        }
+    }
+
     var body: some View {
         let selectedColor: Color = title == "Mute" ? RetenioTheme.muted : .black
         ZStack {
@@ -135,7 +143,7 @@ struct CallControl: View {
                 .disabled(disabled)
                 .accessibilityLabel(title)
                 .accessibilityValue(
-                    title == "Audio" ? (selected ? "Speaker" : "Default route") : (selected ? "Muted" : "Microphone on")
+                    accessibilityValue
                 )
                 .accessibilityIdentifier("call-\(title.lowercased())")
             }

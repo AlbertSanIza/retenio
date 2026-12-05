@@ -31,24 +31,6 @@ struct ContentView: View {
             let detailsTop = voiceY + visualHeight / 2 + 16
             let detailsHeight = max(0, height - detailsTop - 8)
             ZStack {
-                if !call.isPresentingCall {
-                    VStack {
-                        HStack {
-                            Button {
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                showsSettings = true
-                            } label: {
-                                Image(systemName: "gearshape").font(.title2).padding(16)
-                            }
-                            .buttonStyle(.glass)
-                            .buttonBorderShape(.circle)
-                            .accessibilityLabel("Settings")
-                            Spacer()
-
-                        }
-                        Spacer()
-                    }.padding(.horizontal, 12).foregroundStyle(RetenioTheme.accent)
-                }
                 RetenioWordmark()
                     .scaleEffect(titleScale * (call.isPresentingCall ? 2.0 / 3 : 1))
                     .position(x: width / 2, y: call.isPresentingCall ? headerHeight * 0.45 : voiceY)
@@ -85,10 +67,16 @@ struct ContentView: View {
                             selected: call.isSpeaker, visible: isConnected, namespace: namespace,
                         ) { call.toggleSpeaker() }
                         Spacer(minLength: 8)
-                        CallControl(
-                            symbol: "mic.slash.fill", title: "Mute", selected: call.isMuted,
-                            visible: isConnected, namespace: namespace,
-                        ) { call.toggleMute() }
+                        ZStack {
+                            CallControl(
+                                symbol: "gearshape", title: "Settings", visible: call.phase == .idle, namespace: namespace,
+                            ) { showsSettings = true }
+                            CallControl(
+                                symbol: "mic.slash.fill", title: "Mute", selected: call.isMuted,
+                                visible: isConnected, namespace: namespace,
+                            ) { call.toggleMute() }
+                        }
+                        .animation(reduceMotion ? nil : .smooth(duration: 0.45), value: call.phase)
                     }
                 } primary: { width in
                     CallToggleButton(
