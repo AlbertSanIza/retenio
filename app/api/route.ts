@@ -22,7 +22,20 @@ export async function POST(request: Request) {
             abortSignal: AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]),
             sessionConfig: {
                 voice,
-                instructions: 'You are Retenio, a friendly AI conversation partner. Keep replies concise and conversational.'
+                instructions: 'You are Retenio, a friendly AI conversation partner. Keep replies concise and conversational.',
+                providerOptions: {
+                    openai: {
+                        input: [
+                            {
+                                type: 'message',
+                                role: 'developer',
+                                content: [
+                                    { type: 'input_text', text: 'Greet the caller now in one short, friendly sentence in English. Then pause and listen.' }
+                                ]
+                            }
+                        ]
+                    }
+                }
             }
         })
         return Response.json({ sdp: answer.sdp }, { status: 201 })
