@@ -1,3 +1,3 @@
 export default function HomePage() {
-    return <div>Retenio</div>
+    return <div className="absolute inset-0 flex items-center justify-center text-7xl">Retenio</div>
 }
