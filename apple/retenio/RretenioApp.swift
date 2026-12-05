@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct retenioApp: App {
+struct RetenioApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
