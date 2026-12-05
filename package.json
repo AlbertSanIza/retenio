@@ -3,6 +3,7 @@
     "private": true,
     "scripts": {
         "format": "prettier . --write",
+        "test": "bun test",
         "prepare": "husky"
     },
     "devDependencies": {
