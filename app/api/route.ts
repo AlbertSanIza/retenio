@@ -6,7 +6,7 @@ const offer = z.object({
         .string()
         .regex(/^v=0\r?\n/)
         .regex(/^m=audio \d+ /m),
-    voice: z.enum(['marin', 'cedar', 'coral', 'sage', 'ash', 'ballad', 'echo', 'shimmer', 'verse', 'alloy'])
+    voice: z.enum(['alloy', 'ash', 'ballad', 'cedar', 'coral', 'echo', 'marin', 'sage', 'shimmer', 'verse'])
 })
 
 export async function POST(request: Request) {

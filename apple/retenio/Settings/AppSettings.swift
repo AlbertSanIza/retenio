@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 nonisolated enum ConversationVoice: String, CaseIterable, Identifiable {
-    case marin, cedar, coral, sage, ash, ballad, echo, shimmer, verse, alloy
+    case alloy, ash, ballad, cedar, coral, echo, marin, sage, shimmer, verse
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
 }
