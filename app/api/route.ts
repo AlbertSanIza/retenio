@@ -11,7 +11,7 @@ const offerSchema = z.object({
 })
 
 export async function POST(request: Request) {
-    const offer = offerSchema.safeParse(await request.json())
+    const offer = offerSchema.safeParse(await request.json().catch(() => null))
     if (!offer.success) {
         return Response.json({ error: 'Invalid Request' }, { status: 400 })
     }
