@@ -1,43 +1,18 @@
 {
     "name": "retenio",
-    "version": "0.1.0",
+    "module": "index.ts",
+    "type": "module",
     "private": true,
     "scripts": {
-        "dev": "next dev",
-        "build": "next build",
-        "start": "next start",
-        "lint": "eslint",
-        "format": "prettier . --write",
-        "test": "bun test",
-        "prepare": "husky"
-    },
-    "dependencies": {
-        "next": "16.5.0",
-        "react": "19.3.1",
-        "react-dom": "19.3.1"
+        "typecheck": "bun check",
+        "format": "prettier . --write"
     },
     "devDependencies": {
-        "@tailwindcss/turbopack": "4.3.3",
-        "@types/node": "^20",
-        "@types/react": "^19",
-        "@types/react-dom": "^19",
-        "eslint": "^10",
-        "eslint-config-next": "16.5.0",
-        "husky": "^9.1.7",
-        "lint-staged": "^17.6.3",
-        "prettier": "^3.10.2",
+        "@types/bun": "latest",
         "prettier-plugin-organize-imports": "^4.3.0",
-        "prettier-plugin-tailwindcss": "^0.8.1",
-        "tailwindcss": "4.3.3",
-        "typescript": "^5"
+        "prettier-plugin-tailwindcss": "^0.8.1"
     },
-    "packageManager": "bun@1.4.5",
-    "ignoreScripts": [
-        "sharp",
-        "unrs-resolver"
-    ],
-    "trustedDependencies": [
-        "sharp",
-        "unrs-resolver"
-    ]
+    "peerDependencies": {
+        "typescript": "^7"
+    }
 }
