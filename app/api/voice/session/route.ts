@@ -1,18 +1,9 @@
-import { timingSafeEqual } from 'node:crypto'
-
 const supportedVoices = new Set(['marin', 'cedar', 'coral', 'sage', 'ash', 'ballad', 'echo', 'shimmer', 'verse', 'alloy'])
 
 export async function POST(request: Request) {
     const apiKey = process.env.OPENAI_API_KEY
-    const accessToken = process.env.RETENIO_VOICE_ACCESS_TOKEN
-    if (!apiKey || !accessToken) {
+    if (!apiKey) {
         return Response.json({ error: 'Voice backend is not configured.' }, { status: 503 })
-    }
-
-    const actual = Buffer.from(request.headers.get('authorization') ?? '')
-    const expected = Buffer.from(`Bearer ${accessToken}`)
-    if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
-        return Response.json({ error: 'Voice backend access was denied.' }, { status: 401 })
     }
 
     const body = await request.json().catch(() => null)
