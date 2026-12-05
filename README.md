@@ -34,3 +34,13 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Run the iOS voice app
+
+Open `apple/Retenio.xcodeproj` in Xcode, run the app, and allow microphone access. Both iPhone and Simulator use `https://www.retenio.app` by default. A physical iPhone uses CallKit, while Simulator activates audio directly.
+
+To test backend changes locally in Simulator, set `OPENAI_API_KEY` in `.env.local`, run `bun run dev`, and set `RETENIO_VOICE_BACKEND_URL=http://localhost:3000` in the Retenio scheme’s **Run → Arguments → Environment Variables**.
+
+The endpoint accepts requests without client credentials. Anyone who can reach it can start a billed GPT Live session.
+
+Use the Xcode previews in `apple/retenio/Playgrounds` to tune the call controls and waveform.
