@@ -13,20 +13,20 @@ const offerSchema = z.object({
 export async function POST(request: Request) {
     const offer = offerSchema.safeParse(await request.json())
     if (!offer.success) {
-        return Response.json({ error: 'A WebRTC audio offer and a supported voice are required.' }, { status: 400 })
+        return Response.json({ error: 'Invalid Request' }, { status: 400 })
     }
-    const { sdp, voice } = offer.data
     try {
+        const { sdp, voice } = offer.data
         const answer = await openai.experimental_realtime('gpt-live-1.1', { api: 'live' }).doCreateWebRTCSession({
             sdp,
+            abortSignal: AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]),
             sessionConfig: {
-                instructions: 'You are Retenio, a friendly AI conversation partner. Keep replies concise and conversational.',
-                voice
-            },
-            abortSignal: AbortSignal.any([request.signal, AbortSignal.timeout(15_000)])
+                voice,
+                instructions: 'You are Retenio, a friendly AI conversation partner. Keep replies concise and conversational.'
+            }
         })
         return Response.json({ sdp: answer.sdp }, { status: 201 })
     } catch {
-        return Response.json({ error: 'GPT Live could not start a session.' }, { status: 502 })
+        return Response.json({ error: 'Failed to start session!' }, { status: 502 })
     }
 }
