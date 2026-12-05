@@ -1,13 +1,9 @@
 import { openai } from '@ai-sdk/openai'
 
-const voices = new Set(['marin', 'cedar', 'coral', 'sage', 'ash', 'ballad', 'echo', 'shimmer', 'verse', 'alloy'])
-
 export async function POST(request: Request) {
-    if (!process.env.OPENAI_API_KEY) return Response.json({ error: 'Voice backend is not configured.' }, { status: 503 })
-
     const { sdp, voice } = (await request.json().catch(() => null)) ?? {}
-    if (typeof sdp !== 'string' || !sdp.startsWith('v=0') || sdp.length > 64_000 || !voices.has(voice)) {
-        return Response.json({ error: 'A valid SDP offer and supported voice are required.' }, { status: 400 })
+    if (typeof sdp !== 'string' || !sdp || typeof voice !== 'string' || !voice) {
+        return Response.json({ error: 'An SDP offer and voice are required.' }, { status: 400 })
     }
 
     try {
