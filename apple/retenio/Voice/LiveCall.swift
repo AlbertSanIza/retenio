@@ -14,6 +14,7 @@ final class LiveCall {
     private(set) var inputLevel: Float = 0
     private(set) var level: Float = 0
     private(set) var startedAt: Date?
+    private(set) var featureRequest: FeatureRequest?
     var errorMessage: String?
     var isPresentingCall: Bool { phase != .idle }
     var isSpeaking: Bool { level > 0.07 }
@@ -22,6 +23,7 @@ final class LiveCall {
     @ObservationIgnored private var startup: Task<Void, Never>?
     @ObservationIgnored private var meter: Task<Void, Never>?
     @ObservationIgnored private var deadline: Task<Void, Never>?
+    @ObservationIgnored private var featureRequestCallIDs = Set<String>()
     @ObservationIgnored private lazy var systemCall: SystemCall = {
         let call = SystemCall { try Self.configureAudio() }
         call.onEnd = { [weak self] in self?.finish() }
@@ -99,6 +101,7 @@ final class LiveCall {
         guard phase == .connecting || phase == .connected else { return }
         let wasConnected = phase == .connected
         phase = .ending
+        featureRequest = nil
         startup?.cancel()
         deadline?.cancel()
         session?.setMuted(true)
@@ -106,6 +109,20 @@ final class LiveCall {
             setDeadline(.seconds(3)) { [weak self] in self?.endSystemCall() }
         } else {
             endSystemCall()
+        }
+    }
+
+    func respondToFeatureRequest(_ request: FeatureRequest, approve: Bool) {
+        guard featureRequest?.id == request.id, let session else { return }
+        featureRequest = nil
+        guard approve else {
+            session.completeToolCall(request.callID, result: #"{"status":"declined"}"#)
+            return
+        }
+        Task {
+            let queued = await session.submit(request)
+            guard self.session === session, phase == .connected else { return }
+            session.completeToolCall(request.callID, result: queued ? #"{"status":"queued"}"# : #"{"status":"delivery_unconfirmed"}"#)
         }
     }
 
@@ -165,6 +182,19 @@ final class LiveCall {
             fail("GPT Live reported a voice session error.")
         case "session.input_transcript.delta", "session.output_transcript.delta":
             activity.receive(event)
+        case "response.event":
+            guard phase == .connected, event.event?.type == "response.output_item.done",
+                let item = event.event?.item, item.type == "function_call", item.name == "submit_feature_request",
+                let callID = item.call_id, featureRequestCallIDs.insert(callID).inserted
+            else { return }
+            guard featureRequest == nil, let arguments = item.arguments,
+                let proposal = try? JSONDecoder().decode(FeatureRequest.Arguments.self, from: Data(arguments.utf8)),
+                !proposal.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, proposal.summary.count <= 600
+            else {
+                session?.completeToolCall(callID, result: #"{"status":"invalid_request"}"#)
+                return
+            }
+            featureRequest = FeatureRequest(callID: callID, summary: proposal.summary)
         default:
             break
         }
@@ -227,8 +257,18 @@ final class LiveCall {
         startedAt = nil
         isMuted = false
         isSpeaker = false
+        featureRequest = nil
+        featureRequestCallIDs.removeAll()
         phase = .idle
     }
+}
+
+struct FeatureRequest {
+    struct Arguments: Decodable { let summary: String }
+
+    let id = UUID()
+    let callID: String
+    let summary: String
 }
 
 struct CallCaptions {

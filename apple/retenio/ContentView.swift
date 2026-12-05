@@ -9,6 +9,7 @@ struct ContentView: View {
     @State private var microphonePermission: AVAudioApplication.recordPermission
     @State private var requestingMicrophone = false
     @State private var showsSettings = false
+    @State private var showsFeatureRequest = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
@@ -102,6 +103,19 @@ struct ContentView: View {
             if phase == .active { microphonePermission = AVAudioApplication.shared.recordPermission }
         }
         .sheet(isPresented: $showsSettings) { SettingsView() }
+        .onChange(of: call.featureRequest?.id) { _, id in
+            showsFeatureRequest = id != nil
+        }
+        .alert(
+            "Send feature request?",
+            isPresented: $showsFeatureRequest,
+            presenting: call.featureRequest,
+        ) { request in
+            Button("Send") { call.respondToFeatureRequest(request, approve: true) }
+            Button("Cancel", role: .cancel) { call.respondToFeatureRequest(request, approve: false) }
+        } message: { request in
+            Text(request.summary)
+        }
         .alert(
             "Audio unavailable",
             isPresented: Binding(get: { call.errorMessage != nil }, set: { if !$0 { call.errorMessage = nil } }),

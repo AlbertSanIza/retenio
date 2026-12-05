@@ -13,6 +13,8 @@ final class VoiceSession: NSObject {
     private var peer: RTCPeerConnection?
     private var events: RTCDataChannel?
     private var microphone: RTCAudioTrack?
+    private let backend = Backend()
+    private let featureRequestInvite = AppSettings.shared.featureRequestInvite
     var onEvent: ((Event) -> Void)?
     var onDisconnect: (() -> Void)?
 
@@ -21,10 +23,22 @@ final class VoiceSession: NSObject {
         let delta: String?
         let start_ms: Double?
         let end_ms: Double?
+        let event: DelegatedEvent?
+
+        struct DelegatedEvent: Decodable {
+            let type: String
+            let item: ToolCall?
+        }
+
+        struct ToolCall: Decodable {
+            let type: String
+            let name: String?
+            let call_id: String?
+            let arguments: String?
+        }
     }
 
     func connect(voice: ConversationVoice) async throws {
-        let backend = Backend()
         let configuration = RTCConfiguration()
         configuration.sdpSemantics = .unifiedPlan
         let constraints = RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
@@ -58,7 +72,7 @@ final class VoiceSession: NSObject {
         guard let sdp = peer.localDescription?.sdp else {
             throw VoiceError.connection("The WebRTC offer is missing.")
         }
-        let answer = try await backend.answer(for: sdp, voice: voice)
+        let answer = try await backend.answer(for: sdp, voice: voice, invite: featureRequestInvite)
         try Task.checkCancellation()
         try await peer.setRemoteDescription(RTCSessionDescription(type: .answer, sdp: answer))
     }
@@ -68,8 +82,27 @@ final class VoiceSession: NSObject {
     }
 
     func requestClose() -> Bool {
+        sendEvent(["type": "session.close"])
+    }
+
+    func submit(_ proposal: FeatureRequest) async -> Bool {
+        guard !featureRequestInvite.isEmpty else { return false }
+        return await backend.submit(proposal, invite: featureRequestInvite)
+    }
+
+    func completeToolCall(_ callID: String, result: String) {
+        if sendEvent([
+            "type": "response.item.create",
+            "item": ["type": "function_call_output", "call_id": callID, "output": result],
+        ]) {
+            _ = sendEvent(["type": "response.create"])
+        }
+    }
+
+    private func sendEvent(_ event: [String: Any]) -> Bool {
         guard let events, events.readyState == .open else { return false }
-        return events.sendData(RTCDataBuffer(data: Data(#"{"type":"session.close"}"#.utf8), isBinary: false))
+        guard let data = try? JSONSerialization.data(withJSONObject: event) else { return false }
+        return events.sendData(RTCDataBuffer(data: data, isBinary: false))
     }
 
     func disconnect() {
@@ -152,10 +185,11 @@ private struct Backend {
         private let url = URL(string: "https://www.retenio.app/api")!
     #endif
 
-    func answer(for sdp: String, voice: ConversationVoice) async throws -> String {
+    func answer(for sdp: String, voice: ConversationVoice, invite: String) async throws -> String {
         var request = URLRequest(url: url, timeoutInterval: 20)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if !invite.isEmpty { request.setValue("Bearer \(invite)", forHTTPHeaderField: "Authorization") }
         request.httpBody = try JSONEncoder().encode(["sdp": sdp, "voice": voice.rawValue])
         let (data, response) = try await URLSession.shared.data(for: request)
         struct Answer: Decodable { let sdp: String }
@@ -165,5 +199,17 @@ private struct Backend {
             throw VoiceError.connection(failure?.error ?? "The backend could not start the voice session.")
         }
         return try JSONDecoder().decode(Answer.self, from: data).sdp
+    }
+
+    func submit(_ proposal: FeatureRequest, invite: String) async -> Bool {
+        var request = URLRequest(url: url.appending(path: "feature-requests"), timeoutInterval: 16)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(invite)", forHTTPHeaderField: "Authorization")
+        request.httpBody = try? JSONEncoder().encode(["id": proposal.id.uuidString, "summary": proposal.summary])
+        guard let (_, response) = try? await URLSession.shared.data(for: request),
+            let response = response as? HTTPURLResponse
+        else { return false }
+        return response.statusCode == 202
     }
 }
