@@ -11,20 +11,20 @@
     ],
   },
   "files": [
-    { "kind": "folder", "path": "retenio", "target-membership": [ "retenio" ] },
+    { "kind": "folder", "path": "retenio", "target-membership": [ "Retenio" ] },
     {
       "kind": "group",
       "name": "Products",
       "children": [
-        { "path": "<PRODUCTS>/retenio.app", "id": "16477A5030C3DB2E00729B8A", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/Retenio.app", "id": "16477A5030C3DB2E00729B8A", "type": "wrapper.application", "index": false },
       ],
     },
   ],
   "targets": [
     {
-      "name": "retenio",
+      "name": "Retenio",
       "id": "16477A4F30C3DB2E00729B8A",
-      "product": "Products/retenio.app",
+      "product": "Products/Retenio.app",
       "product-type": "application",
       "build-phases": [
         "compile-sources",
@@ -39,11 +39,12 @@
         "DEVELOPMENT_TEAM": "29T8632JNF",
         "ENABLE_PREVIEWS": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_KEY_CFBundleDisplayName": "Retenio",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
         "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",
         "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad": "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight",
-        "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone": "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight",
+        "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone": "UIInterfaceOrientationPortrait",
         "LD_RUNPATH_SEARCH_PATHS": [
           "$(inherited)",
           "@executable_path/Frameworks",
