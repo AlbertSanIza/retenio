@@ -63,7 +63,7 @@ struct ContentView: View {
                 CallVisual(active: call.phase == .connecting || isConnected, connected: isConnected) {
                     CallWaveform(call: call)
                 }
-                .accessibilityValue(isConnected ? (call.activityStatus == .speaking ? "Retenio is speaking" : "Retenio is quiet") : "")
+                .accessibilityValue(isConnected ? (call.isSpeaking ? "Retenio is speaking" : "Retenio is quiet") : "")
                 .frame(width: 240, height: 140)
                 .scaleEffect(min(width / 280, visualHeight / 140))
                 .position(x: width / 2, y: voiceY)

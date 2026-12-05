@@ -6,7 +6,6 @@ import Observation
 @MainActor @Observable
 final class LiveCall {
     enum Phase { case idle, connecting, connected, ending }
-    enum ActivityStatus { case listening, speaking }
 
     private(set) var phase: Phase = .idle
     private(set) var activity = CallCaptions()
@@ -17,7 +16,7 @@ final class LiveCall {
     private(set) var startedAt: Date?
     var errorMessage: String?
     var isPresentingCall: Bool { phase != .idle }
-    var activityStatus: ActivityStatus { level > 0.07 ? .speaking : .listening }
+    var isSpeaking: Bool { level > 0.07 }
 
     @ObservationIgnored private var session: VoiceSession?
     @ObservationIgnored private var startup: Task<Void, Never>?
@@ -180,10 +179,10 @@ final class LiveCall {
     }
 
     private func endSystemCall() {
-        session?.disconnect()
         #if targetEnvironment(simulator)
             finish()
         #else
+            disconnectSession()
             if systemCall.end() {
                 setDeadline(.seconds(5)) { [weak self] in
                     self?.systemCall.finish(reason: .failed)
@@ -203,12 +202,16 @@ final class LiveCall {
         finish()
     }
 
-    private func finish() {
-        startup?.cancel()
+    private func disconnectSession() {
         meter?.cancel()
-        deadline?.cancel()
         session?.disconnect()
         session = nil
+    }
+
+    private func finish() {
+        startup?.cancel()
+        deadline?.cancel()
+        disconnectSession()
         #if targetEnvironment(simulator)
             if simulatorAudioActive {
                 let rtc = RTCAudioSession.sharedInstance()
