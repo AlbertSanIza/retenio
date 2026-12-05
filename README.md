@@ -37,9 +37,9 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 ## Run the iOS voice app
 
-Open `apple/Retenio.xcodeproj` in Xcode, run the app, and allow microphone access. Physical devices, including TestFlight builds, use `https://www.retenio.app` by default and use CallKit for call audio. Simulator defaults to `http://localhost:3000` and activates audio directly.
+Open `apple/Retenio.xcodeproj` in Xcode, run the app, and allow microphone access. Both iPhone and Simulator use `https://www.retenio.app` by default. A physical iPhone uses CallKit, while Simulator activates audio directly.
 
-To test backend changes locally in Simulator, set `OPENAI_API_KEY` in `.env.local`, and run `bun run dev`. To override either default from Xcode, set `RETENIO_VOICE_BACKEND_URL` in the Retenio scheme’s **Run → Arguments → Environment Variables**.
+To test backend changes locally in Simulator, set `OPENAI_API_KEY` in `.env.local`, run `bun run dev`, and set `RETENIO_VOICE_BACKEND_URL=http://localhost:3000` in the Retenio scheme’s **Run → Arguments → Environment Variables**.
 
 The endpoint accepts requests without client credentials. Anyone who can reach it can start a billed GPT Live session.
 
