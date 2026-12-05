@@ -6,9 +6,11 @@
         "dev": "next dev",
         "convex": "convex dev",
         "build": "next build",
+        "build:ios": "xcodebuild -project apple/Retenio.xcodeproj -scheme Retenio -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build",
         "start": "next start",
         "lint": "eslint",
-        "format": "prettier . --write ",
+        "format": "prettier . --write && bun run format:swift",
+        "format:swift": "xcrun swift-format format --configuration .swift-format --in-place --recursive apple",
         "test": "bun test",
         "prepare": "husky"
     },
@@ -51,6 +53,7 @@
         "unrs-resolver"
     ],
     "lint-staged": {
+        "*.swift": "xcrun swift-format lint --configuration .swift-format --strict",
         "*.{ts,tsx}": "eslint",
         "*": "prettier --check --ignore-unknown"
     }
