@@ -1,14 +1,19 @@
 import { openai } from '@ai-sdk/openai'
 import { z } from 'zod'
 
-const offer = z.object({ sdp: z.string().min(1), voice: z.string().min(1) })
+const offer = z.object({
+    sdp: z
+        .string()
+        .regex(/^v=0\r?\n/)
+        .regex(/^m=audio \d+ /m),
+    voice: z.enum(['marin', 'cedar', 'coral', 'sage', 'ash', 'ballad', 'echo', 'shimmer', 'verse', 'alloy'])
+})
 
 export async function POST(request: Request) {
     const result = offer.safeParse(await request.json().catch(() => null))
     if (!result.success) {
-        return Response.json({ error: 'An SDP offer and voice are required.' }, { status: 400 })
+        return Response.json({ error: 'A WebRTC audio offer and a supported voice are required.' }, { status: 400 })
     }
-
     const { sdp, voice } = result.data
     try {
         const answer = await openai.experimental_realtime('gpt-live-1.1', { api: 'live' }).doCreateWebRTCSession({
