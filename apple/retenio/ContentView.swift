@@ -81,7 +81,7 @@ struct ContentView: View {
                 } primary: { width in
                     CallToggleButton(
                         active: call.isPresentingCall, disabled: requestingMicrophone || call.phase == .ending,
-                        permissionTitle: permissionTitle, expandedWidth: width, action: performPrimaryAction,
+                        permissionTitle: permissionTitle, expandedWidth: width / 2 - 8, action: performPrimaryAction,
                     )
                     .accessibilityLabel(permissionTitle ?? (call.phase == .connecting ? "Cancel call" : (call.isPresentingCall ? "End call" : "Start call")))
                 }
