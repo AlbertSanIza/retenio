@@ -28,6 +28,7 @@
         "@types/node": "^20.19.43",
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
+        "@vercel/speed-insights": "^2.1.1",
         "class-variance-authority": "^0.7.1",
         "cn": "^0.5.2",
         "convex": "^1.51.1",
