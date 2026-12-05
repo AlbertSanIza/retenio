@@ -4,6 +4,7 @@ import { z } from 'zod'
 const offer = z.object({
     sdp: z
         .string()
+        .max(65_536)
         .regex(/^v=0\r?\n/)
         .regex(/^m=audio \d+ /m),
     voice: z.enum(['alloy', 'ash', 'ballad', 'cedar', 'coral', 'echo', 'marin', 'sage', 'shimmer', 'verse'])
