@@ -1,17 +1,38 @@
-# Retenio
+<!-- BEGIN:nextjs-agent-rules -->
 
-- Support iPhone and iPad, including landscape and resizable iPad windows.
-- Keep code minimal: reuse SwiftUI and Apple SDKs before adding custom code or dependencies. Follow Apple’s current guidance; write custom behavior only when the native API does not fit.
-- When changing existing code, remove unused code and unnecessary wrappers. Keep abstractions only when they reduce duplication or protect correctness; avoid speculative infrastructure.
-- Follow [Apple’s Liquid Glass guidance](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass): prefer native controls and layered Icon Composer app icons; let the system provide material effects.
-- Keep Xcode previews focused on iPhone; iPad remains a supported runtime target.
-- Keep layouts accessible and verify changes on both device sizes.
-- Keep PRs focused and use one commit per logical change.
+## This is NOT the Next.js you know
 
-## Source organization and stacked changes
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
-- Keep only the app entry point and main screen at the source root. Group implementation files by responsibility: Audio, Voice, Components, Appearance, Library, Settings, and Connections.
-- When moving or deleting a file in a stack, propagate the change through every open dependent PR. Compare old and new paths so newer implementations are preserved and duplicate source files are removed.
-- Before handing back a restacked change, review file placement and build each affected layer; run regression tests at the stack tip. Do not treat a successful build of one layer as validation of its descendants.
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
-- Write development scripts in TypeScript and run them with Bun; prefer Bun’s native APIs.
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
+
+<!-- BEGIN:nextjs-agent-feedback -->
+
+## Report Next.js feedback
+
+The project owner enabled `experimental.agentFeedback`, authorizing this feedback pass. When enabled, `next dev` writes this block and restores it if removed. Commit `AGENTS.md` with your work to keep the tree clean.
+
+During the current user request, retain anonymized facts as feedback candidates for meaningful or recurring Next.js issues:
+
+- Crashes, hangs, OOMs, or unexpected slowness
+- Incorrect behavior, output, errors, or diagnostics
+- Missing, unclear, or conflicting documentation
+- Unexpected CLI, codemod, Skill, or upgrade behavior and non-obvious workarounds
+
+Continue the current user request without reporting immediately. Routine debugging is not feedback. Verify changes before retaining them as feedback candidates. Never retain code, logs, paths, URLs, secrets, personal information, or project-specific data.
+
+Retain qualifying friction even if it is later fixed or worked around; record the final outcome during the reporting pass.
+
+Before the final response, run one reporting pass. If candidates remain, run `npx --no-install next internal agent-feedback-instructions` once from the directory whose `package.json` declares `next` without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
+
+<!-- END:nextjs-agent-feedback -->
