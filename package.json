@@ -53,8 +53,8 @@
         "unrs-resolver"
     ],
     "lint-staged": {
-        "*.swift": "xcrun swift-format lint --configuration apple/.swift-format --strict",
         "*.{ts,tsx}": "eslint",
+        "*.swift": "xcrun swift-format lint --configuration apple/.swift-format --strict",
         "*": "prettier --check --ignore-unknown"
     }
 }
