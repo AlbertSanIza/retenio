@@ -11,6 +11,10 @@
         "strings": "on"
     },
     "editor.suggestOnTriggerCharacters": true,
+    "github.copilot.enable": {
+        "markdown": true
+    },
+    "github.copilot.nextEditSuggestions.enabled": true,
     "window.density.layout": "compact",
     "workbench.browser.openLocalhostLinks": false,
     "workbench.iconTheme": "material-icon-theme",
