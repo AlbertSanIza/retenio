@@ -93,50 +93,39 @@ final class SystemCall: NSObject, @preconcurrency CXProviderDelegate {
     }
 
     func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
-        guard action.callUUID == id else {
-            action.fail()
+        guard action.callUUID == id, !action.isComplete else {
+            if !action.isComplete { action.fail() }
             return
         }
-        Task { [weak self] in
-            guard let self else { return }
-            // A rejected start may cause CallKit to discard a queued end action.
-            // Complete cancellation here too, without reporting a startup error.
-            defer {
-                if id == action.callUUID, ending {
-                    finish(reason: .failed)
-                    onEnd?()
-                }
-            }
-            do {
-                guard id == action.callUUID, !ending, !action.isComplete else {
-                    if !action.isComplete { action.fail() }
-                    return
-                }
-                // Configure only after CallKit accepts the call. Activation remains
-                // owned by CallKit and arrives after this action is fulfilled.
-                try prepareAudio()
-                guard id == action.callUUID, !ending, !action.isComplete else {
-                    if !action.isComplete { action.fail() }
-                    return
-                }
-                let update = CXCallUpdate()
-                update.localizedCallerName = "Retenio AI"
-                update.remoteHandle = CXHandle(type: .generic, value: "Retenio AI")
-                update.supportsHolding = false
-                update.supportsGrouping = false
-                update.supportsUngrouping = false
-                update.supportsDTMF = false
-                provider.reportCall(with: action.callUUID, updated: update)
-                provider.reportOutgoingCall(with: action.callUUID, startedConnectingAt: .now)
-                action.fulfill()
-            } catch {
-                if !action.isComplete { action.fail() }
-                guard id == action.callUUID, !ending else { return }
-                activation?.resume(throwing: error)
-                activation = nil
-                finish(reason: .failed)
-            }
+        if ending {
+            action.fail()
+            // CallKit may discard the queued end action after a rejected start.
+            finish(reason: .failed)
+            onEnd?()
+            return
         }
+
+        do {
+            // CallKit activates the configured audio session after fulfillment.
+            try prepareAudio()
+        } catch {
+            action.fail()
+            activation?.resume(throwing: error)
+            activation = nil
+            finish(reason: .failed)
+            return
+        }
+
+        let update = CXCallUpdate()
+        update.localizedCallerName = "Retenio AI"
+        update.remoteHandle = action.handle
+        update.supportsHolding = false
+        update.supportsGrouping = false
+        update.supportsUngrouping = false
+        update.supportsDTMF = false
+        provider.reportCall(with: action.callUUID, updated: update)
+        provider.reportOutgoingCall(with: action.callUUID, startedConnectingAt: .now)
+        action.fulfill()
     }
 
     func provider(_ provider: CXProvider, perform action: CXEndCallAction) {

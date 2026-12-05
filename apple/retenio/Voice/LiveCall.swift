@@ -120,14 +120,19 @@ final class LiveCall {
         #endif
     }
 
+    func refreshAudioRoute() {
+        guard phase == .connected else { return }
+        isSpeaker = AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .builtInSpeaker }
+    }
+
     func toggleSpeaker() {
         guard phase == .connected else { return }
+        refreshAudioRoute()
         let rtc = RTCAudioSession.sharedInstance()
         rtc.lockForConfiguration()
         defer { rtc.unlockForConfiguration() }
         do {
             try rtc.overrideOutputAudioPort(isSpeaker ? .none : .speaker)
-            isSpeaker = !isSpeaker
         } catch {
             errorMessage = "Could not change the audio output."
         }
@@ -140,6 +145,7 @@ final class LiveCall {
             deadline?.cancel()
             phase = .connected
             startedAt = .now
+            refreshAudioRoute()
             #if !targetEnvironment(simulator)
                 systemCall.connected()
             #endif
@@ -150,7 +156,6 @@ final class LiveCall {
                     guard !Task.isCancelled, let self else { return }
                     inputLevel = isMuted ? 0 : levels.input
                     level = levels.output
-                    isSpeaker = AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .builtInSpeaker }
                     try? await Task.sleep(for: .milliseconds(100))
                 }
             }

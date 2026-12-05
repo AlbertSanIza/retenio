@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import SwiftUI
 
 struct ContentView: View {
@@ -105,6 +106,9 @@ struct ContentView: View {
             _ = await AVAudioApplication.requestRecordPermission()
             microphonePermission = AVAudioApplication.shared.recordPermission
             requestingMicrophone = false
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification).receive(on: RunLoop.main)) { _ in
+            call.refreshAudioRoute()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { microphonePermission = AVAudioApplication.shared.recordPermission }
