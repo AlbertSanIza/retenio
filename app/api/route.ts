@@ -1,11 +1,15 @@
 import { openai } from '@ai-sdk/openai'
+import { z } from 'zod'
+
+const offer = z.object({ sdp: z.string().min(1), voice: z.string().min(1) })
 
 export async function POST(request: Request) {
-    const { sdp, voice } = (await request.json().catch(() => null)) ?? {}
-    if (typeof sdp !== 'string' || !sdp || typeof voice !== 'string' || !voice) {
+    const result = offer.safeParse(await request.json().catch(() => null))
+    if (!result.success) {
         return Response.json({ error: 'An SDP offer and voice are required.' }, { status: 400 })
     }
 
+    const { sdp, voice } = result.data
     try {
         const answer = await openai.experimental_realtime('gpt-live-1.1', { api: 'live' }).doCreateWebRTCSession({
             sdp,
