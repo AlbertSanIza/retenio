@@ -11,6 +11,7 @@
         "strings": "on"
     },
     "editor.suggestOnTriggerCharacters": true,
+    "files.insertFinalNewline": true,
     "git.autofetch": true,
     "git.confirmSync": false,
     "github.copilot.enable": {
