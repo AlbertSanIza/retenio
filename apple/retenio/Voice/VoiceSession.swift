@@ -152,7 +152,7 @@ private struct Backend {
 
     init() throws {
         let environment = ProcessInfo.processInfo.environment
-        let rawURL = environment["RETENIO_VOICE_BACKEND_URL"] ?? "http://localhost:3000"
+        let rawURL = environment["RETENIO_VOICE_BACKEND_URL"] ?? "https://retenio.vercel.app"
         guard let url = URL(string: rawURL),
             url.scheme == "https" || (url.scheme == "http" && url.host == "localhost")
         else {
