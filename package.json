@@ -9,8 +9,7 @@
         "build:ios": "xcodebuild -project apple/Retenio.xcodeproj -scheme Retenio -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build",
         "start": "next start",
         "lint": "eslint",
-        "format": "prettier . --write && bun run format:swift",
-        "format:swift": "xcrun swift-format format --configuration apple/.swift-format --in-place --recursive apple",
+        "format": "prettier . --write && xcrun swift-format format --configuration apple/.swift-format --in-place --recursive apple",
         "test": "bun test",
         "prepare": "husky"
     },
