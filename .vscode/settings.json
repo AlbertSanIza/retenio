@@ -1,5 +1,6 @@
 {
     "cSpell.language": "en",
+    "cSpell.words": ["Retenio"],
     "editor.codeActionsOnSave": {
         "source.fixAll": "explicit"
     },
@@ -18,12 +19,10 @@
     },
     "files.insertFinalNewline": true,
     "files.readonlyInclude": {
-        "**/bun.lock": true,
-        "convex/_generated/**": true
+        "**/bun.lock": true
     },
     "files.watcherExclude": {
-        "**/bun.lock": true,
-        "convex/_generated/**": true
+        "**/bun.lock": true
     },
     "git.autofetch": true,
     "git.confirmSync": false,
@@ -32,8 +31,7 @@
     },
     "github.copilot.nextEditSuggestions.enabled": true,
     "search.exclude": {
-        "**/bun.lock": true,
-        "convex/_generated/**": true
+        "**/bun.lock": true
     },
     "tailwindCSS.classFunctions": ["cn", "clsx", "cva", "twMerge", "tw\\.[a-z-]+"],
     "window.density.layout": "compact",
