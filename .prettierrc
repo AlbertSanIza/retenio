@@ -5,5 +5,6 @@
     "singleQuote": true,
     "tabWidth": 4,
     "tailwindFunctions": ["clsx", "cn", "cva", "twMerge", "tw\\.[a-z-]+"],
-    "tailwindStylesheet": "./app/globals.css"
+    "tailwindStylesheet": "./app/globals.css",
+    "trailingComma": "none"
 }
