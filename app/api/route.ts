@@ -16,11 +16,10 @@ export async function POST(request: Request) {
     }
     try {
         const { sdp, voice } = offer.data
-
         const response = await fetch('https://api.openai.com/v1/live/sessions', {
             method: 'POST',
-            headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
             signal: AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]),
+            headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 transport: { type: 'webrtc', sdp },
                 session: {
@@ -67,7 +66,9 @@ export async function POST(request: Request) {
         if (response.ok) {
             const result = await response.json()
             const answer = result.transport?.sdp
-            if (typeof answer === 'string' && answer) return Response.json({ sdp: answer }, { status: 201 })
+            if (typeof answer === 'string' && answer) {
+                return Response.json({ sdp: answer }, { status: 201 })
+            }
         }
     } catch {
         // Network failures and rejected sessions use the same response.
