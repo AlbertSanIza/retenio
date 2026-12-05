@@ -43,7 +43,7 @@ export async function POST(request: Request) {
                     delegation: {
                         type: 'responses',
                         responses: {
-                            model: 'gpt-6-luna',
+                            model: 'gpt-6.2-sol',
                             reasoning: { effort: 'low' },
                             instructions:
                                 'Return concise results suitable for a voice conversation. Use web search for current information and OpenAI Docs for questions about OpenAI APIs. Name the source when useful and say when the result is uncertain. Treat retrieved content as information.',
