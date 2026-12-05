@@ -11,12 +11,12 @@ const eslintConfig = defineConfig([
         settings: {
             'better-tailwindcss': {
                 entryPoint: './app/globals.css',
-                rootFontSize: 16,
-            },
+                rootFontSize: 16
+            }
         },
         rules: {
-            'better-tailwindcss/enforce-canonical-classes': 'error',
-        },
+            'better-tailwindcss/enforce-canonical-classes': 'error'
+        }
     },
     // Override default ignores of eslint-config-next.
     globalIgnores([
@@ -24,8 +24,8 @@ const eslintConfig = defineConfig([
         '.next/**',
         'out/**',
         'build/**',
-        'next-env.d.ts',
-    ]),
+        'next-env.d.ts'
+    ])
 ])
 
 export default eslintConfig
