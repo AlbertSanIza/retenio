@@ -158,7 +158,7 @@ private struct Backend {
         else {
             throw VoiceError.connection("Set RETENIO_VOICE_BACKEND_URL to an HTTPS backend URL.")
         }
-        self.url = url.appending(path: "api/voice/session")
+        self.url = url.appending(path: "api")
     }
 
     func answer(for sdp: String, voice: ConversationVoice) async throws -> String {
