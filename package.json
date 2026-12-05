@@ -1,10 +1,7 @@
 {
     "name": "retenio",
-    "module": "index.ts",
-    "type": "module",
     "private": true,
     "scripts": {
-        "typecheck": "bun check",
         "format": "prettier . --write"
     },
     "devDependencies": {
@@ -13,6 +10,6 @@
         "prettier-plugin-tailwindcss": "^0.8.1"
     },
     "peerDependencies": {
-        "typescript": "^7"
+        "typescript": "^7.0.2"
     }
 }
