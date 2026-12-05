@@ -24,7 +24,7 @@ final class VoiceSession: NSObject {
     }
 
     func connect(voice: ConversationVoice) async throws {
-        let backend = try Backend()
+        let backend = Backend()
         let configuration = RTCConfiguration()
         configuration.sdpSemantics = .unifiedPlan
         let constraints = RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
@@ -148,23 +148,11 @@ enum VoiceError: LocalizedError {
 }
 
 private struct Backend {
-    let url: URL
-
-    init() throws {
-        let environment = ProcessInfo.processInfo.environment
-        #if targetEnvironment(simulator)
-            let defaultURL = "http://localhost:3000"
-        #else
-            let defaultURL = "https://www.retenio.app"
-        #endif
-        let rawURL = environment["RETENIO_VOICE_BACKEND_URL"] ?? defaultURL
-        guard let url = URL(string: rawURL),
-            url.scheme == "https" || (url.scheme == "http" && url.host == "localhost")
-        else {
-            throw VoiceError.connection("Set RETENIO_VOICE_BACKEND_URL to an HTTPS backend URL.")
-        }
-        self.url = url.appending(path: "api")
-    }
+    #if targetEnvironment(simulator)
+        private let url = URL(string: "http://localhost:3000/api")!
+    #else
+        private let url = URL(string: "https://www.retenio.app/api")!
+    #endif
 
     func answer(for sdp: String, voice: ConversationVoice) async throws -> String {
         var request = URLRequest(url: url, timeoutInterval: 20)
