@@ -37,11 +37,11 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 ## Run the iOS voice app
 
-1. Add an OpenAI project key with GPT Live access as `OPENAI_API_KEY` in `.env.local`. Generate a separate random `RETENIO_VOICE_ACCESS_TOKEN` and set it in the same file.
+1. Add an OpenAI project key with GPT Live access as `OPENAI_API_KEY` in `.env.local`.
 2. Run `bun run dev` and open `apple/Retenio.xcodeproj` in Xcode.
-3. In the Retenio scheme's **Run → Arguments → Environment Variables**, set `RETENIO_VOICE_ACCESS_TOKEN` to the same value. The simulator defaults to `http://localhost:3000`. For a physical iPhone, set `RETENIO_VOICE_BACKEND_URL` to the HTTPS origin of your running Next.js backend. Keep the OpenAI key on the backend.
+3. The simulator uses `http://localhost:3000` by default. For a physical iPhone, set `RETENIO_VOICE_BACKEND_URL` to the deployed Next.js HTTPS origin in the Retenio scheme’s **Run → Arguments → Environment Variables**.
 4. Run the app, allow microphone access, and start a call. A physical iPhone uses CallKit. The simulator activates audio directly for development because it cannot start a CallKit call.
 
-The access token is for private development. Keep it in local configuration and out of the app bundle. A distributed build needs app authentication before it can create paid voice sessions.
+The endpoint accepts requests without client credentials. Anyone who can reach it can start a billed GPT Live session.
 
 Use the Xcode previews in `apple/retenio/Playgrounds` to tune the call controls and waveform.

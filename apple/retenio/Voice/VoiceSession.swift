@@ -149,7 +149,6 @@ enum VoiceError: LocalizedError {
 
 private struct Backend {
     let url: URL
-    let token: String
 
     init() throws {
         let environment = ProcessInfo.processInfo.environment
@@ -159,22 +158,12 @@ private struct Backend {
         else {
             throw VoiceError.connection("Set RETENIO_VOICE_BACKEND_URL to an HTTPS backend URL.")
         }
-        var configuredToken = environment["RETENIO_VOICE_ACCESS_TOKEN"]
-        #if DEBUG && targetEnvironment(simulator)
-            configuredToken =
-                configuredToken ?? UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["RETENIO_VOICE_ACCESS_TOKEN"] as? String
-        #endif
-        guard let token = configuredToken, !token.isEmpty else {
-            throw VoiceError.connection("Set RETENIO_VOICE_ACCESS_TOKEN in the Xcode run scheme.")
-        }
         self.url = url.appending(path: "api/voice/session")
-        self.token = token
     }
 
     func answer(for sdp: String, voice: ConversationVoice) async throws -> String {
         var request = URLRequest(url: url, timeoutInterval: 20)
         request.httpMethod = "POST"
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(["sdp": sdp, "voice": voice.rawValue])
         let (data, response) = try await URLSession.shared.data(for: request)
