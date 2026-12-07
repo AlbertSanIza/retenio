@@ -8,7 +8,8 @@
  * @module
  */
 
-import type * as companion from "../companion.js";
+import type * as device from "../device.js";
+import type * as screen from "../screen.js";
 
 import type {
   ApiFromModules,
@@ -17,7 +18,8 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
-  companion: typeof companion;
+  device: typeof device;
+  screen: typeof screen;
 }>;
 
 /**
