@@ -12,7 +12,7 @@ protocol VoiceConnection: AnyObject {
     func setMuted(_ muted: Bool)
     func requestClose() -> Bool
     func disconnect()
-    func audioLevels() async -> (input: Float, output: Float)
+    func audioLevels() async -> (input: Float, output: Float, isOutputAudible: Bool)
 }
 
 @MainActor
@@ -25,6 +25,7 @@ final class VoiceSession: NSObject, VoiceConnection {
     private var peer: RTCPeerConnection?
     private var events: RTCDataChannel?
     private var microphone: RTCAudioTrack?
+    private var receivedAudio: [String: (energy: Double, duration: Double)] = [:]
     var onEvent: ((Event) -> Void)?
     var onDisconnect: (() -> Void)?
 
@@ -158,22 +159,38 @@ final class VoiceSession: NSObject, VoiceConnection {
         peer?.close()
         peer = nil
         microphone = nil
+        receivedAudio.removeAll()
     }
 
-    func audioLevels() async -> (input: Float, output: Float) {
-        guard let peer else { return (0, 0) }
+    func audioLevels() async -> (input: Float, output: Float, isOutputAudible: Bool) {
+        guard let peer else { return (0, 0, false) }
         let report = await peer.statistics()
+        guard self.peer === peer else { return (0, 0, false) }
+        let audibleRMS = 0.002
         var input: Float = 0
         var output: Float = 0
+        var isOutputAudible = false
+        var samples: [String: (energy: Double, duration: Double)] = [:]
         for stat in report.statistics.values {
-            guard stat.values["kind"] as? String == "audio",
-                let value = stat.values["audioLevel"] as? NSNumber
-            else { continue }
-            let level = min(1, sqrt(max(0, value.floatValue)))
+            guard stat.values["kind"] as? String == "audio" else { continue }
+            let level = min(1, sqrt(max(0, (stat.values["audioLevel"] as? NSNumber)?.floatValue ?? 0)))
             if stat.type == "media-source" { input = max(input, level) }
-            if stat.type == "inbound-rtp" { output = max(output, level) }
+            guard stat.type == "inbound-rtp" else { continue }
+            output = max(output, level)
+            if let energy = (stat.values["totalAudioEnergy"] as? NSNumber)?.doubleValue,
+                let duration = (stat.values["totalSamplesDuration"] as? NSNumber)?.doubleValue
+            {
+                samples[stat.id] = (energy, duration)
+                // The counters cover speech that played between two meter readings.
+                if let previous = receivedAudio[stat.id], duration > previous.duration,
+                    (energy - previous.energy) / (duration - previous.duration) > audibleRMS * audibleRMS
+                {
+                    isOutputAudible = true
+                }
+            }
         }
-        return (input, output)
+        receivedAudio = samples
+        return (input, output, isOutputAudible || Double(output * output) > audibleRMS)
     }
 }
 

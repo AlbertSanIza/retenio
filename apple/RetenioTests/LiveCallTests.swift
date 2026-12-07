@@ -86,13 +86,14 @@
             )
             try connection.emit(#"{"type":"response.event","delegation_id":"bye","event":{"type":"response.completed"}}"#)
             try connection.emit(#"{"type":"error","error":{"client_event_id":"voice-hangup-test"}}"#)
+            try connection.emit(#"{"type":"session.output_transcript.delta","delta":"Bye for now!","end_ms":1800}"#)
 
             connection.outputLevel = 0.5
             let audioDeadline = ContinuousClock.now + .seconds(2)
             while !call.isSpeaking, .now < audioDeadline { try await Task.sleep(for: .milliseconds(20)) }
             try #require(call.isSpeaking)
             connection.outputLevel = 0
-            let closeDeadline = ContinuousClock.now + .seconds(2)
+            let closeDeadline = ContinuousClock.now + .seconds(4)
             while call.phase == .connected, .now < closeDeadline { try await Task.sleep(for: .milliseconds(20)) }
             #expect(connection.closeRequests == 1)
             #expect(call.phase == .ending)
@@ -128,7 +129,7 @@
                 onEvent = nil
                 onDisconnect = nil
             }
-            func audioLevels() async -> (input: Float, output: Float) { (0, outputLevel) }
+            func audioLevels() async -> (input: Float, output: Float, isOutputAudible: Bool) { (0, outputLevel, outputLevel > 0) }
             func emit(_ json: String) throws {
                 onEvent?(try JSONDecoder().decode(VoiceSession.Event.self, from: Data(json.utf8)))
             }

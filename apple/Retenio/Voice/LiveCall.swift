@@ -220,7 +220,7 @@ final class LiveCall {
                     guard !Task.isCancelled, let self else { return }
                     inputLevel = isMuted ? 0 : levels.input
                     level = levels.output
-                    if voiceHangup.shouldEnd(outputLevel: levels.output) {
+                    if voiceHangup.shouldEnd(isOutputAudible: levels.isOutputAudible) {
                         end()
                         return
                     }

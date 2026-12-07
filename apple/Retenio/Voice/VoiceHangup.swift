@@ -11,6 +11,7 @@ struct VoiceHangup {
         let requestedAt: ContinuousClock.Instant
         let delegationOffsetMS: Double
         var lastAudibleAt: ContinuousClock.Instant?
+        var lastTranscriptAt: ContinuousClock.Instant?
     }
 
     private static let speechGapMS = 600.0
@@ -19,6 +20,7 @@ struct VoiceHangup {
     private var seenCalls: Set<String> = []
     private var speechStartMS: Double?
     private var inputEndMS = 0.0
+    private var outputEndMS = 0.0
     private var farewell: Farewell?
 
     mutating func receive(_ event: VoiceSession.Event, at now: ContinuousClock.Instant = .now) -> Resolution? {
@@ -31,6 +33,11 @@ struct VoiceHangup {
                     if let farewell, start >= farewell.delegationOffsetMS { cancel() }
                 }
                 inputEndMS = max(inputEndMS, event.end_ms ?? start)
+            }
+        case "session.output_transcript.delta":
+            if let end = event.end_ms, end > outputEndMS, event.delta?.isEmpty == false {
+                outputEndMS = end
+                if let offset = farewell?.delegationOffsetMS, end > offset { farewell?.lastTranscriptAt = now }
             }
         case "session.delegation.created":
             if let delegation = event.delegation, delegation.target == "responses" {
@@ -70,18 +77,18 @@ struct VoiceHangup {
         return nil
     }
 
-    mutating func shouldEnd(outputLevel: Float, at now: ContinuousClock.Instant = .now) -> Bool {
+    mutating func shouldEnd(isOutputAudible: Bool, at now: ContinuousClock.Instant = .now) -> Bool {
         guard var farewell else { return false }
-        if outputLevel.isFinite, outputLevel > 0.07 {
+        if isOutputAudible {
             farewell.lastAudibleAt = now
             self.farewell = farewell
             return false
         }
-        let elapsed = farewell.requestedAt.duration(to: now)
-        if let lastAudibleAt = farewell.lastAudibleAt {
-            return elapsed >= .seconds(1) && lastAudibleAt.duration(to: now) >= .milliseconds(850)
-        }
-        return elapsed >= .seconds(8)
+        // Assistant speech may pause while the tool result makes its way back to the voice model.
+        let hasFarewellActivity = farewell.lastTranscriptAt != nil && farewell.lastAudibleAt != nil
+        let lastActivity = max(farewell.lastAudibleAt ?? farewell.requestedAt, farewell.lastTranscriptAt ?? farewell.requestedAt)
+        return farewell.requestedAt.duration(to: now) >= (hasFarewellActivity ? .milliseconds(2500) : .seconds(8))
+            && lastActivity.duration(to: now) >= .milliseconds(1500)
     }
 
     mutating func cancel() { farewell = nil }
