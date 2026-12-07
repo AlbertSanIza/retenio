@@ -5,10 +5,9 @@ import { ConvexError } from 'convex/values'
 import { z } from 'zod'
 
 const theme = z.enum(['evergreen', 'midnight', 'plum'])
-const version = z.number().int().nonnegative()
 const instruction = z.discriminatedUnion('type', [
-    z.object({ type: z.literal('pair'), pairingToken: z.string().regex(tokenPattern), theme, version }),
-    z.object({ type: z.literal('theme'), theme, version }),
+    z.object({ type: z.literal('pair'), pairingToken: z.string().regex(tokenPattern), theme }),
+    z.object({ type: z.literal('theme'), theme }),
     z.object({ type: z.literal('disconnect') }),
     z.object({ type: z.literal('call'), ticket: z.string().max(512), ended: z.boolean() })
 ])
@@ -31,12 +30,11 @@ export async function POST(request: Request) {
                 await convex.mutation(api.companion.pairScreen, {
                     deviceToken,
                     pairingToken: message.pairingToken,
-                    theme: message.theme,
-                    version: message.version
+                    theme: message.theme
                 })
                 return Response.json({ paired: true })
             case 'theme': {
-                const paired = await convex.mutation(api.companion.syncTheme, { deviceToken, theme: message.theme, version: message.version })
+                const paired = await convex.mutation(api.companion.syncTheme, { deviceToken, theme: message.theme })
                 return Response.json({ paired })
             }
             case 'disconnect':

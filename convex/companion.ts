@@ -106,8 +106,8 @@ export const forgetScreen = mutation({
 })
 
 export const pairScreen = mutation({
-    args: { deviceToken: v.string(), pairingToken: v.string(), theme, version: v.number() },
-    handler: async (ctx, { deviceToken, pairingToken, theme, version }) => {
+    args: { deviceToken: v.string(), pairingToken: v.string(), theme },
+    handler: async (ctx, { deviceToken, pairingToken, theme }) => {
         const [keyHash, pairingHash] = await Promise.all([tokenHash(deviceToken), tokenHash(pairingToken)])
         const screen = await ctx.db
             .query('companionScreens')
@@ -119,11 +119,11 @@ export const pairScreen = mutation({
             .unique()
         if (screen?.deviceId && screen.deviceId === device?._id && device?.screenId === screen._id) return
         if (!screen || screen.deviceId || screen.expiresAt <= Date.now()) throw new ConvexError('This code expired. Get a new code on the web.')
-        const deviceId = device?._id ?? (await ctx.db.insert('companionDevices', { keyHash, theme, themeVersion: version, receivesSideband: false }))
+        const deviceId = device?._id ?? (await ctx.db.insert('companionDevices', { keyHash, theme, receivesSideband: false }))
         if (device?.screenId) await ctx.db.delete('companionScreens', device.screenId)
         await clearCaptions(ctx, deviceId)
         await ctx.db.patch('companionDevices', deviceId, {
-            ...(device && device.themeVersion > version ? {} : { theme, themeVersion: version }),
+            theme,
             screenId: screen._id,
             receivesSideband: device?.call?.ended === false
         })
@@ -132,15 +132,13 @@ export const pairScreen = mutation({
 })
 
 export const syncTheme = mutation({
-    args: { deviceToken: v.string(), theme, version: v.number() },
-    handler: async (ctx, { deviceToken, theme, version }) => {
+    args: { deviceToken: v.string(), theme },
+    handler: async (ctx, { deviceToken, theme }) => {
         const device = await findDevice(ctx, deviceToken)
-        if (!device) return false
-        if (device.themeVersion <= version && device.theme !== theme) {
-            await ctx.db.patch('companionDevices', device._id, { theme, themeVersion: version })
-        } else if (device.themeVersion < version) {
-            await ctx.db.patch('companionDevices', device._id, { themeVersion: version })
+        if (!device) {
+            return false
         }
+        await ctx.db.patch('companionDevices', device._id, { theme })
         return !!device.screenId
     }
 })
@@ -172,7 +170,6 @@ export const markCall = mutation({
             (await ctx.db.insert('companionDevices', {
                 keyHash,
                 theme: 'evergreen',
-                themeVersion: 0,
                 call,
                 receivesSideband: false
             }))
