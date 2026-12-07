@@ -70,7 +70,7 @@
                 Text(title).font(.headline)
                 CallVisual(active: active, connected: connected) {
                     CallDots(
-                        active: connected, tint: RetenioTheme.accent, level: Float(level), motionDisabled: still, glass: glass, glassTintStrength: tintStrength,
+                        tint: RetenioTheme.accent, level: Float(level), motionDisabled: still, glass: glass, glassTintStrength: tintStrength,
                         glassGradientStrength: gradientStrength, )
                 }
                 .frame(width: 240, height: 140)

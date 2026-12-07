@@ -17,10 +17,37 @@ final class VoiceSession: NSObject {
     var onDisconnect: (() -> Void)?
 
     nonisolated struct Event: Decodable {
+        struct Delegation: Decodable {
+            let id: String
+            let target: String
+            let response_id: String?
+        }
+
+        struct ResponseEvent: Decodable {
+            struct Item: Decodable {
+                let id: String
+                let type: String?
+                let status: String?
+                let server_label: String?
+            }
+
+            struct Response: Decodable {
+                let id: String
+            }
+
+            let type: String
+            let item_id: String?
+            let item: Item?
+            let response: Response?
+        }
+
         let type: String
         let delta: String?
         let start_ms: Double?
         let end_ms: Double?
+        let delegation: Delegation?
+        let delegation_id: String?
+        let event: ResponseEvent?
     }
 
     func connect(voice: ConversationVoice) async throws {

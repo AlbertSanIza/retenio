@@ -6,7 +6,7 @@ struct CallVisualState: Equatable {
 }
 
 extension EnvironmentValues {
-    @Entry var callVisualState: CallVisualState? = nil
+    @Entry var callVisualState = CallVisualState(active: true, connected: true)
 }
 
 /// The waveform owns one continuous renderer for both connection and conversation.
@@ -32,7 +32,7 @@ struct CallVisual<Waveform: View>: View {
     @Previewable @State var connected = false
     VStack(spacing: 48) {
         CallVisual(active: active, connected: connected) {
-            CallDots(active: connected, tint: RetenioTheme.accent)
+            CallDots(tint: RetenioTheme.accent)
         }
         .frame(width: 240, height: 140)
         HStack {

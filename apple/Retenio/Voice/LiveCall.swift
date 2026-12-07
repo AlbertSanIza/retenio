@@ -1,6 +1,8 @@
 import AVFoundation
 import CallKit
+import Combine
 import Observation
+import UIKit
 @preconcurrency import WebRTC
 
 @MainActor @Observable
@@ -8,14 +10,15 @@ final class LiveCall {
     enum Phase { case idle, connecting, connected, ending }
 
     private(set) var phase: Phase = .idle
-    private(set) var activity = CallCaptions()
+    private(set) var captions = CallCaptions()
+    private(set) var workStatus: CallWork.Status?
     private(set) var isMuted = false
     private(set) var isSpeaker = false
     private(set) var inputLevel: Float = 0
     private(set) var level: Float = 0
     private(set) var startedAt: Date?
     var errorMessage: String?
-    var isPresentingCall: Bool { phase != .idle }
+    var isPresentingCall: Bool { phase == .connecting || phase == .connected }
     var isSpeaking: Bool { level > 0.07 }
 
     let voicePreview = VoicePreview()
@@ -24,6 +27,9 @@ final class LiveCall {
     @ObservationIgnored private var startup: Task<Void, Never>?
     @ObservationIgnored private var meter: Task<Void, Never>?
     @ObservationIgnored private var deadline: Task<Void, Never>?
+    @ObservationIgnored private var work = CallWork()
+    @ObservationIgnored private var prefersSpeaker = false
+    @ObservationIgnored private var audioRouteObservers: Set<AnyCancellable> = []
     @ObservationIgnored private lazy var systemCall: SystemCall = {
         let call = SystemCall { try Self.configureAudio() }
         call.onEnd = { [weak self] in self?.finish() }
@@ -38,9 +44,7 @@ final class LiveCall {
 
     #if targetEnvironment(simulator)
         @ObservationIgnored private var simulatorAudioActive = false
-    #endif
 
-    #if targetEnvironment(simulator)
         private func activateSimulatorAudio() throws {
             // CallKit cannot start calls in Simulator.
             try Self.configureAudio()
@@ -69,7 +73,8 @@ final class LiveCall {
         guard phase == .idle else { return }
         phase = .connecting
         errorMessage = nil
-        activity = CallCaptions()
+        captions = CallCaptions()
+        prefersSpeaker = AppSettings.shared.startsCallsOnSpeaker
         let connection = VoiceSession()
         session = connection
         connection.onEvent = { [weak self] in self?.receive($0) }
@@ -89,6 +94,7 @@ final class LiveCall {
                     try await systemCall.start(id: UUID())
                 #endif
                 try Task.checkCancellation()
+                startAudioRouting()
                 try await connection.connect(voice: voice)
             } catch {
                 guard !Task.isCancelled, session === connection, phase == .connecting else { return }
@@ -99,10 +105,11 @@ final class LiveCall {
     }
 
     func end() {
-        guard phase == .connecting || phase == .connected else { return }
+        guard isPresentingCall else { return }
         let wasConnected = phase == .connected
         phase = .ending
         startup?.cancel()
+        meter?.cancel()
         deadline?.cancel()
         session?.setMuted(true)
         if wasConnected, session?.requestClose() == true {
@@ -122,22 +129,70 @@ final class LiveCall {
         #endif
     }
 
-    func refreshAudioRoute() {
-        guard phase == .connected else { return }
-        isSpeaker = AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .builtInSpeaker }
-    }
-
     func toggleSpeaker() {
         guard phase == .connected else { return }
+        let previousPreference = prefersSpeaker
+        prefersSpeaker = !audioOutputPorts.contains(.builtInSpeaker)
+        do {
+            try setSpeakerOverride(prefersSpeaker && !isNearEar)
+            refreshAudioRoute(applyPreference: false)
+        } catch {
+            prefersSpeaker = previousPreference
+            errorMessage = "Could not change the audio output."
+        }
+    }
+
+    private var isNearEar: Bool {
+        let device = UIDevice.current
+        return device.isProximityMonitoringEnabled && device.proximityState
+    }
+
+    private var audioOutputPorts: [AVAudioSession.Port] {
+        AVAudioSession.sharedInstance().currentRoute.outputs.map(\.portType)
+    }
+
+    private func startAudioRouting() {
+        let notifications = NotificationCenter.default
+        notifications.publisher(for: AVAudioSession.routeChangeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] notification in
+                let reason = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+                self?.refreshAudioRoute(applyPreference: reason != AVAudioSession.RouteChangeReason.override.rawValue)
+            }
+            .store(in: &audioRouteObservers)
+        notifications.publisher(for: UIDevice.proximityStateDidChangeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refreshAudioRoute() }
+            .store(in: &audioRouteObservers)
         refreshAudioRoute()
+    }
+
+    private func refreshAudioRoute(applyPreference: Bool = true) {
+        guard !audioRouteObservers.isEmpty else { return }
+        let outputs = audioOutputPorts
+        let usesBuiltInOutput = !outputs.isEmpty && outputs.allSatisfy { $0 == .builtInReceiver || $0 == .builtInSpeaker }
+        isSpeaker = outputs.contains(.builtInSpeaker)
+
+        let device = UIDevice.current
+        let shouldMonitor = device.userInterfaceIdiom == .phone && usesBuiltInOutput
+        if device.isProximityMonitoringEnabled != shouldMonitor {
+            device.isProximityMonitoringEnabled = shouldMonitor
+        }
+
+        // Automatic switches are only for the handset's own outputs.
+        let nearEar = isNearEar
+        let speaker = prefersSpeaker && !nearEar
+        if usesBuiltInOutput, applyPreference || nearEar, isSpeaker != speaker {
+            try? setSpeakerOverride(speaker)
+            isSpeaker = audioOutputPorts.contains(.builtInSpeaker)
+        }
+    }
+
+    private func setSpeakerOverride(_ enabled: Bool) throws {
         let rtc = RTCAudioSession.sharedInstance()
         rtc.lockForConfiguration()
         defer { rtc.unlockForConfiguration() }
-        do {
-            try rtc.overrideOutputAudioPort(isSpeaker ? .none : .speaker)
-        } catch {
-            errorMessage = "Could not change the audio output."
-        }
+        try rtc.overrideOutputAudioPort(enabled ? .speaker : .none)
     }
 
     private func receive(_ event: VoiceSession.Event) {
@@ -158,7 +213,7 @@ final class LiveCall {
                     guard !Task.isCancelled, let self else { return }
                     inputLevel = isMuted ? 0 : levels.input
                     level = levels.output
-                    try? await Task.sleep(for: .milliseconds(100))
+                    try? await Task.sleep(for: .milliseconds(55))
                 }
             }
         case "session.closed":
@@ -167,7 +222,12 @@ final class LiveCall {
         case "error":
             fail("GPT Live reported a voice session error.")
         case "session.input_transcript.delta", "session.output_transcript.delta":
-            activity.receive(event)
+            if isPresentingCall { captions.receive(event) }
+        case "session.paused", "session.resumed", "session.delegation.created", "response.event":
+            guard phase == .connected else { return }
+            work.receive(event)
+            let status = work.status
+            if workStatus != status { workStatus = status }
         default:
             break
         }
@@ -207,8 +267,13 @@ final class LiveCall {
 
     private func disconnectSession() {
         meter?.cancel()
+        let wasRoutingAudio = !audioRouteObservers.isEmpty
+        audioRouteObservers.removeAll()
         session?.disconnect()
         session = nil
+        if wasRoutingAudio, UIDevice.current.isProximityMonitoringEnabled {
+            UIDevice.current.isProximityMonitoringEnabled = false
+        }
     }
 
     private func finish() {
@@ -227,6 +292,8 @@ final class LiveCall {
         #endif
         inputLevel = 0
         level = 0
+        work = CallWork()
+        workStatus = nil
         startedAt = nil
         isMuted = false
         isSpeaker = false
@@ -235,22 +302,35 @@ final class LiveCall {
 }
 
 struct CallCaptions {
-    private(set) var userCaption = ""
-    private(set) var assistantCaption = ""
-    private var userEnd: Double?
-    private var assistantEnd: Double?
+    struct Caption {
+        private(set) var text = ""
+        private(set) var turn = 0
+        private(set) var expiresAt: ContinuousClock.Instant?
+        private let limit: Int
+        private var lastEnd: Double?
+
+        init(limit: Int) { self.limit = limit }
+
+        mutating func append(_ delta: String, start: Double?, end: Double?) {
+            if (start ?? 0) - (lastEnd ?? 0) > 1600 {
+                text = ""
+                turn += 1
+            }
+            text = String((text + delta).suffix(limit))
+            lastEnd = end ?? lastEnd
+            expiresAt = .now + .seconds(5)
+        }
+    }
+
+    private(set) var user = Caption(limit: 320)
+    private(set) var assistant = Caption(limit: 420)
 
     mutating func receive(_ event: VoiceSession.Event) {
-        guard let delta = event.delta else { return }
-        let user = event.type == "session.input_transcript.delta"
-        let end = user ? userEnd : assistantEnd
-        let startsUtterance = (event.start_ms ?? 0) - (end ?? 0) > 1600
-        if user {
-            userCaption = String(((startsUtterance ? "" : userCaption) + delta).suffix(320))
-            userEnd = event.end_ms ?? userEnd
+        guard let delta = event.delta, !delta.isEmpty else { return }
+        if event.type == "session.input_transcript.delta" {
+            user.append(delta, start: event.start_ms, end: event.end_ms)
         } else {
-            assistantCaption = String(((startsUtterance ? "" : assistantCaption) + delta).suffix(420))
-            assistantEnd = event.end_ms ?? assistantEnd
+            assistant.append(delta, start: event.start_ms, end: event.end_ms)
         }
     }
 }
