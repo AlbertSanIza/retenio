@@ -135,11 +135,8 @@ export function WebCompanion() {
                                 marginSize={4}
                             />
                         ) : loading || (screen && state === undefined) ? (
-                            <div
-                                className="grid aspect-square w-53 max-w-full place-items-center rounded-xl border p-4 text-center text-muted-foreground"
-                                role="status"
-                            >
-                                Getting your code…
+                            <div className="aspect-square w-53 max-w-full" role="status">
+                                <span className="sr-only">Loading pairing code…</span>
                             </div>
                         ) : (
                             <Button variant="outline" className="h-11" onClick={newCode}>
