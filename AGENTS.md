@@ -37,4 +37,10 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 
 <!-- END:nextjs-agent-feedback -->
 
-<!-- During development, update the app and backend together. Skip retrofits, compatibility layers, and migrations for older builds or development data unless explicitly requested. -->
+## Development
+
+Update the app and backend together. Skip retrofits, compatibility layers, and migrations for older builds or development data unless explicitly requested.
+
+## Code style
+
+Always use curly braces for `if`, `else if`, and `else` bodies, even when they contain a single statement.
