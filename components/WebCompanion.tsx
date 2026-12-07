@@ -109,35 +109,21 @@ export function WebCompanion() {
     return (
         <main
             className={cn(
-                'grid min-h-svh grid-rows-[auto_1fr_auto] bg-background bg-[radial-gradient(ellipse_at_40%_0,var(--companion-glow),transparent_67%)] px-[clamp(1.25rem,5vw,4.5rem)] text-foreground scheme-dark',
+                'grid min-h-svh grid-rows-[1fr_auto] bg-background bg-[radial-gradient(ellipse_at_40%_0,var(--companion-glow),transparent_67%)] px-[clamp(1.25rem,5vw,4.5rem)] text-foreground scheme-dark',
                 '[--border:#f8fffb29] [--foreground:#f7f5ee] [--input:var(--border)] [--muted:#f8fffb14] [--ring:var(--primary)]',
                 themes[theme]
             )}
             data-theme={theme}
         >
-            <header className="flex min-h-18 items-center justify-between gap-4 border-b">
-                <h1 className="text-[1.65rem] font-bold tracking-[-0.065em]">Retenio</h1>
-                <span
-                    className="inline-flex items-center gap-2 text-right text-sm text-muted-foreground data-[connected=true]:text-primary"
-                    role="status"
-                    data-connected={paired}
-                >
-                    <span className="size-1.75 shrink-0 rounded-full bg-current" />
-                    {paired ? 'iPhone paired' : 'Web companion'}
-                </span>
-            </header>
             <div className="grid content-center justify-items-center py-[clamp(2rem,7vh,5rem)]">
                 {paired ? (
                     <section className="grid gap-3">
-                        <h2 className={titleClass}>Connected to your iPhone.</h2>
+                        <h1 className={titleClass}>Connected to your iPhone.</h1>
                         <p className="text-muted-foreground">Change the theme in Retenio on your iPhone to see it here.</p>
                     </section>
                 ) : (
-                    <section className="grid w-full max-w-172 items-center justify-items-start gap-[clamp(1.5rem,7vw,4rem)] min-[521px]:grid-cols-[1fr_auto]">
-                        <div className="grid gap-3">
-                            <h2 className={titleClass}>Connect your iPhone.</h2>
-                            <p className="text-muted-foreground">Open Web companion in Retenio, then scan this code.</p>
-                        </div>
+                    <section className="grid w-fit max-w-full items-center justify-items-center gap-6 min-[521px]:grid-cols-[auto_auto] min-[521px]:gap-8">
+                        <h1 className="text-[clamp(3.5rem,8vw,6rem)] leading-none font-semibold tracking-[-0.065em]">Retenio</h1>
                         {screen && state?.paired === false ? (
                             <QRCodeSVG
                                 className="aspect-square w-53 max-w-full rounded-xl"
