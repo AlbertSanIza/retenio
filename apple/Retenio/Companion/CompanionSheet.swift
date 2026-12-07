@@ -168,12 +168,9 @@ private struct CompanionScanner: UIViewControllerRepresentable {
             for case .barcode(let barcode) in items {
                 let prefix = "retenio:companion:"
                 guard let code = barcode.payloadStringValue, code.hasPrefix(prefix) else { continue }
-                let token = code.dropFirst(prefix.count)
-                guard token.utf8.count == 64, token.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) })
-                else { continue }
                 finished = true
                 scanner.stopScanning()
-                onToken(String(token))
+                onToken(String(code.dropFirst(prefix.count)))
                 return
             }
         }
