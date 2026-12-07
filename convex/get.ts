@@ -2,15 +2,9 @@ import { v } from 'convex/values'
 
 import { query, type QueryCtx } from './_generated/server'
 
-export const pair = query({
+export const theme = query({
     args: { screenId: v.string() },
-    handler: async (ctx, { screenId }) => {
-        const pair = await pairForScreen(ctx, screenId)
-        if (!pair) {
-            return null
-        }
-        return { theme: pair.theme }
-    }
+    handler: async (ctx, { screenId }) => (await pairForScreen(ctx, screenId))?.theme ?? null
 })
 
 export function pairForDevice(ctx: QueryCtx, deviceId: string) {

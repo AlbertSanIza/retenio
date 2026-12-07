@@ -17,8 +17,8 @@ export function WebCompanion({ screenId, saveScreenId }: { screenId: string; sav
     const unpair = useMutation(api.session.unpair)
     const [disconnecting, setDisconnecting] = useState(false)
     const [error, setError] = useState('')
-    const pair = useQuery(api.get.pair, { screenId })
-    const theme = pair?.theme ?? 'Evergreen'
+    const pairedTheme = useQuery(api.get.theme, { screenId })
+    const theme = pairedTheme ?? 'Evergreen'
     const pairingCode = `retenio:companion:${screenId}`
 
     useEffect(() => {
@@ -72,7 +72,7 @@ export function WebCompanion({ screenId, saveScreenId }: { screenId: string; sav
                 )}
             </div>
             <footer className="row-start-3 flex min-h-18 flex-wrap items-center justify-end gap-3 self-end">
-                {pair && (
+                {pairedTheme && (
                     <>
                         <p className="text-sm text-muted-foreground" role="status">
                             Connected to your iPhone
