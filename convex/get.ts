@@ -7,6 +7,11 @@ export const theme = query({
     handler: async (ctx, { screenId }) => (await pairForScreen(ctx, screenId))?.theme ?? null
 })
 
+export const screenId = query({
+    args: { deviceId: v.string() },
+    handler: async (ctx, { deviceId }) => (await pairForDevice(ctx, deviceId))?.screenId ?? null
+})
+
 export function pairForDevice(ctx: QueryCtx, deviceId: string) {
     return ctx.db
         .query('companionPairs')

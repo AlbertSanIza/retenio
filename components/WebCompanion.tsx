@@ -52,16 +52,21 @@ export function WebCompanion({ screenId, saveScreenId }: { screenId: string; sav
                     </Card>
                 )}
             </section>
-            {pairedTheme && (
-                <footer className="row-start-3 flex min-h-18 flex-wrap items-center justify-end gap-3 self-end">
-                    <p className="text-sm text-muted-foreground" role="status">
-                        Connected to your iPhone
-                    </p>
-                    <Button variant="outline" className="h-11" onClick={() => unpair({ screenId }).catch(console.error)}>
-                        Disconnect screen
-                    </Button>
-                </footer>
-            )}
+            <footer className="row-start-3 grid justify-items-end gap-2 self-end pb-4">
+                {pairedTheme && (
+                    <div className="flex flex-wrap items-center justify-end gap-3">
+                        <p className="text-sm text-muted-foreground" role="status">
+                            Connected to your iPhone
+                        </p>
+                        <Button variant="outline" className="h-11" onClick={() => unpair({ screenId }).catch(console.error)}>
+                            Disconnect screen
+                        </Button>
+                    </div>
+                )}
+                <p className="text-sm text-muted-foreground">
+                    Screen ID <code className="font-mono">{screenId.slice(-8)}</code>
+                </p>
+            </footer>
         </main>
     )
 }
