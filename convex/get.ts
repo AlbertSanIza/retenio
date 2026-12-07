@@ -1,15 +1,21 @@
-import { v } from 'convex/values'
+import { ConvexError, v } from 'convex/values'
 
 import { query, type QueryCtx } from './_generated/server'
 
-export const theme = query({
-    args: { screenId: v.string() },
-    handler: async (ctx, { screenId }) => (await pairForScreen(ctx, screenId))?.theme ?? null
-})
+export const pair = query({
+    args: { deviceId: v.optional(v.string()), screenId: v.optional(v.string()) },
+    handler: async (ctx, { deviceId, screenId }) => {
+        const id = deviceId ?? screenId
+        if (id === undefined || (deviceId !== undefined && screenId !== undefined)) {
+            throw new ConvexError('Provide either a device ID or a screen ID.')
+        }
+        if (deviceId !== undefined) {
+            return pairForDevice(ctx, id)
+        }
 
-export const screenId = query({
-    args: { deviceId: v.string() },
-    handler: async (ctx, { deviceId }) => (await pairForDevice(ctx, deviceId))?.screenId ?? null
+        const pair = await pairForScreen(ctx, id)
+        return pair ? { screenId: pair.screenId, theme: pair.theme } : null
+    }
 })
 
 export function pairForDevice(ctx: QueryCtx, deviceId: string) {
