@@ -29,6 +29,7 @@ final class LiveCall {
     @ObservationIgnored private var meter: Task<Void, Never>?
     @ObservationIgnored private var deadline: Task<Void, Never>?
     @ObservationIgnored private var work = CallWork()
+    @ObservationIgnored private var voiceHangup = VoiceHangup()
     @ObservationIgnored private var prefersSpeaker = false
     @ObservationIgnored private var audioRouteObservers: Set<AnyCancellable> = []
     @ObservationIgnored private lazy var systemCall: SystemCall = {
@@ -113,6 +114,7 @@ final class LiveCall {
         guard isPresentingCall else { return }
         let wasConnected = phase == .connected
         phase = .ending
+        voiceHangup.cancel()
         startup?.cancel()
         meter?.cancel()
         deadline?.cancel()
@@ -198,6 +200,9 @@ final class LiveCall {
     }
 
     private func receive(_ event: VoiceSession.Event) {
+        if phase == .connected, let callIDs = voiceHangup.receive(event) {
+            session?.acknowledgeVoiceHangup(callIDs: callIDs)
+        }
         switch event.type {
         case "session.started":
             guard phase == .connecting, let session else { return }
@@ -215,6 +220,10 @@ final class LiveCall {
                     guard !Task.isCancelled, let self else { return }
                     inputLevel = isMuted ? 0 : levels.input
                     level = levels.output
+                    if voiceHangup.shouldEnd(isOutputAudible: levels.isOutputAudible) {
+                        end()
+                        return
+                    }
                     try? await Task.sleep(for: .milliseconds(55))
                 }
             }
@@ -222,6 +231,15 @@ final class LiveCall {
             phase = .ending
             endSystemCall()
         case "error":
+            // A rejected tool acknowledgment does not stop the local hang-up.
+            if event.error?.client_event_id?.hasPrefix("voice-hangup-") == true { return }
+            if event.error?.code == "responses_validation_failed" {
+                guard isPresentingCall else { return }
+                work = CallWork()
+                workStatus = nil
+                errorMessage = "Search and other voice tools are unavailable for this call. You can keep talking."
+                return
+            }
             fail("GPT Live reported a voice session error.")
         case "session.input_transcript.delta", "session.output_transcript.delta":
             if isPresentingCall { captions.receive(event) }
@@ -296,6 +314,7 @@ final class LiveCall {
         level = 0
         work = CallWork()
         workStatus = nil
+        voiceHangup = VoiceHangup()
         startedAt = nil
         isMuted = false
         isSpeaker = false
