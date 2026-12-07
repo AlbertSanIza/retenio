@@ -1,3 +1,14 @@
-import { defineSchema } from 'convex/server'
+import { defineSchema, defineTable } from 'convex/server'
+import { v } from 'convex/values'
 
-export default defineSchema({})
+export const THEME = v.union(v.literal('Evergreen'), v.literal('Midnight'), v.literal('Plum'))
+
+export default defineSchema({
+    companionPairs: defineTable({
+        screenId: v.string(),
+        deviceId: v.string(),
+        theme: THEME
+    })
+        .index('by_screen', ['screenId'])
+        .index('by_device', ['deviceId'])
+})
