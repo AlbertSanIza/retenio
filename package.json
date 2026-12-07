@@ -11,7 +11,7 @@
         "lint": "eslint",
         "format": "prettier . --write && xcrun swift-format format --configuration apple/.swift-format --in-place --recursive apple",
         "test": "bun test",
-        "test:ios": "bash scripts/test-ios.sh",
+        "test:ios": "bun scripts/test-ios.ts",
         "prepare": "husky"
     },
     "dependencies": {
