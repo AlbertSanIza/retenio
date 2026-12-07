@@ -18,6 +18,8 @@ final class LiveCall {
     var isPresentingCall: Bool { phase != .idle }
     var isSpeaking: Bool { level > 0.07 }
 
+    let voicePreview = VoicePreview()
+
     @ObservationIgnored private var session: VoiceSession?
     @ObservationIgnored private var startup: Task<Void, Never>?
     @ObservationIgnored private var meter: Task<Void, Never>?
@@ -79,6 +81,7 @@ final class LiveCall {
         startup = Task { [weak self] in
             guard let self else { return }
             do {
+                await voicePreview.stopAndWait()
                 try Task.checkCancellation()
                 #if targetEnvironment(simulator)
                     try activateSimulatorAudio()

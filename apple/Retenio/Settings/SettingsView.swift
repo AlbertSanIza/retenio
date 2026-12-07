@@ -2,7 +2,8 @@ import SwiftUI
 
 struct SettingsView: View {
     @Bindable var settings = AppSettings.shared
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    let voicePreview: VoicePreview
 
     var body: some View {
         NavigationStack {
@@ -26,29 +27,28 @@ struct SettingsView: View {
                     .labelsHidden()
                 }
 
-                Section {
-                    Picker("Conversation voice", selection: $settings.voice) {
+                Section("Voice") {
+                    Picker("Options", selection: $settings.voice) {
                         ForEach(ConversationVoice.allCases) { voice in Text(voice.title).tag(voice) }
                     }
-                } header: {
-                    Text("Voice")
-                } footer: {
-                    Text(
-                        "Your choice applies to new calls."
-                    )
-                }
-            }
-            .navigationTitle("Settings")
-            .preferredColorScheme(.dark)
-            .tint(settings.theme.accent)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        dismiss()
+                    .onChange(of: settings.voice) { _, voice in voicePreview.play(voice) }
+                    if voicePreview.failed {
+                        Text("Couldn’t play the voice preview.")
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
+            .listSectionSpacing(.compact)
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .preferredColorScheme(.dark)
+            .tint(settings.theme.accent)
         }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { voicePreview.stop() }
+        }
+        .onDisappear { voicePreview.stop() }
     }
 }
