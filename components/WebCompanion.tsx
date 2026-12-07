@@ -5,7 +5,6 @@ import { api } from '@/convex/_generated/api'
 import { pairingPrefix, tokenPattern } from '@/lib/companion/protocol'
 import { cn } from 'cn'
 import { useMutation, useQuery } from 'convex/react'
-import { ScanLine } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useState } from 'react'
 
@@ -49,60 +48,71 @@ export function WebCompanion() {
     const create = useMutation(api.companion.createScreen)
     const forget = useMutation(api.companion.forgetScreen)
     const [screen, setScreen] = useState<Keys>()
-    const [loading, setLoading] = useState(true)
+    const [disconnecting, setDisconnecting] = useState(false)
     const [error, setError] = useState('')
     const state = useQuery(api.companion.screen, screen ? { viewerToken: screen.viewerToken } : 'skip')
     const paired = state?.paired === true
+    const missingScreen = state === null
     const theme = paired ? state.theme : 'evergreen'
 
     useEffect(() => {
-        let active = true
-        async function openScreen() {
+        function syncSavedScreen(event: StorageEvent) {
+            if (event.key !== storageKey) return
             const saved = readKeys()
-            const keys = saved ?? { viewerToken: randomToken(), pairingToken: randomToken() }
-            if (!saved) {
-                writeKeys(keys)
-                await create(keys)
+            if (saved) {
+                setScreen(saved)
+                setError('')
             }
-            if (active) setScreen(keys)
+        }
+        window.addEventListener('storage', syncSavedScreen)
+        return () => window.removeEventListener('storage', syncSavedScreen)
+    }, [])
+
+    useEffect(() => {
+        if (screen && !missingScreen) return
+
+        let active = true
+        let retry: ReturnType<typeof setTimeout> | undefined
+        let keys: Keys | undefined
+        async function openScreen() {
+            try {
+                if (!keys) {
+                    const saved = readKeys()
+                    if (saved && saved.viewerToken !== screen?.viewerToken) {
+                        setScreen(saved)
+                        setError('')
+                        return
+                    }
+                    keys = { viewerToken: randomToken(), pairingToken: randomToken() }
+                }
+                await create(keys)
+                if (!active) return
+                writeKeys(keys)
+                setScreen(keys)
+                setError('')
+            } catch {
+                if (!active) return
+                setError('Couldn’t load the pairing code. Trying again…')
+                retry = setTimeout(() => void openScreen(), 5000)
+            }
         }
         void openScreen()
-            .catch(() => {
-                if (active) setError('Couldn’t load the pairing code. Try again.')
-            })
-            .finally(() => {
-                if (active) setLoading(false)
-            })
         return () => {
             active = false
+            clearTimeout(retry)
         }
-    }, [create])
-
-    async function newCode() {
-        setLoading(true)
-        setError('')
-        try {
-            const keys = { viewerToken: randomToken(), pairingToken: randomToken() }
-            await create(keys)
-            writeKeys(keys)
-            setScreen(keys)
-        } catch {
-            setError('Couldn’t load the pairing code. Try again.')
-        } finally {
-            setLoading(false)
-        }
-    }
+    }, [create, missingScreen, screen])
 
     async function disconnect() {
         if (!screen) return
         setError('')
-        setLoading(true)
+        setDisconnecting(true)
         try {
             await forget({ viewerToken: screen.viewerToken })
         } catch {
             setError('Couldn’t disconnect this screen. Try again.')
         } finally {
-            setLoading(false)
+            setDisconnecting(false)
         }
     }
 
@@ -134,14 +144,10 @@ export function WebCompanion() {
                                 level="M"
                                 marginSize={4}
                             />
-                        ) : loading || (screen && state === undefined) ? (
+                        ) : (
                             <div className="aspect-square w-53 max-w-full" role="status">
                                 <span className="sr-only">Loading pairing code…</span>
                             </div>
-                        ) : (
-                            <Button variant="outline" className="h-11" onClick={newCode}>
-                                <ScanLine aria-hidden="true" data-icon="inline-start" /> Get a new QR code
-                            </Button>
                         )}
                     </section>
                 )}
@@ -153,7 +159,7 @@ export function WebCompanion() {
             </div>
             {paired && (
                 <footer className="flex min-h-18 items-center justify-end border-t">
-                    <Button variant="outline" className="h-11" onClick={disconnect} disabled={loading}>
+                    <Button variant="outline" className="h-11" onClick={disconnect} disabled={disconnecting}>
                         Disconnect screen
                     </Button>
                 </footer>
