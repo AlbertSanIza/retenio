@@ -5,13 +5,15 @@ import { z } from 'zod'
 
 const theme = z.enum(THEME.members.map((member) => member.value))
 const instruction = z.discriminatedUnion('type', [
-    z.object({ type: z.literal('pair'), screenId: z.string().regex(/^[a-f0-9]{64}$/), theme }),
+    z.object({ type: z.literal('pair'), screenId: z.string(), theme }),
     z.object({ type: z.literal('theme'), theme }),
     z.object({ type: z.literal('disconnect') })
 ])
 
 export async function POST(request: Request) {
-    const deviceId = request.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
+    const authorization = request.headers.get('authorization')
+    const prefix = 'Bearer '
+    const deviceId = authorization?.startsWith(prefix) ? authorization.slice(prefix.length) : undefined
     if (!deviceId) {
         return Response.json({ error: 'Unauthorized.' }, { status: 401 })
     }

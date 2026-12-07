@@ -7,10 +7,6 @@ import { THEME } from './schema'
 export const pair = mutation({
     args: { screenId: v.string(), deviceId: v.string(), theme: THEME },
     handler: async (ctx, { screenId, deviceId, theme }) => {
-        const companionIdPattern = /^[a-f0-9]{64}$/
-        if (!companionIdPattern.test(screenId) || !companionIdPattern.test(deviceId)) {
-            throw new ConvexError('Invalid companion ID.')
-        }
         const [screenPair, devicePair] = await Promise.all([pairForScreen(ctx, screenId), pairForDevice(ctx, deviceId)])
         if (devicePair && devicePair._id !== screenPair?._id) {
             await ctx.db.delete('companionPairs', devicePair._id)
