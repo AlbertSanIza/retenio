@@ -18,7 +18,6 @@ export default defineSchema({
     companionDevices: defineTable({
         keyHash: v.string(),
         theme,
-        themeVersion: v.number(),
         screenId: v.optional(v.id('companionScreens')),
         call: v.optional(v.object({ id: v.string(), issuedAt: v.number(), ended: v.boolean() })),
         receivesSideband: v.boolean()

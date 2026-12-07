@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { api } from '@/convex/_generated/api'
 import type { StudyCard, VisualReference } from '@/lib/companion/presentation'
-import { pairingPrefix, tokenPattern, type Caption } from '@/lib/companion/protocol'
+import { pairingPrefix, type Caption } from '@/lib/companion/protocol'
 import type { Source } from '@/lib/companion/sources'
 import usePresence from '@convex-dev/presence/react'
 import { cn } from 'cn'
@@ -29,26 +29,14 @@ function randomToken() {
 }
 
 function readKeys(): Keys | undefined {
-    try {
-        const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
-        if (
-            typeof saved?.viewerToken === 'string' &&
-            typeof saved?.pairingToken === 'string' &&
-            tokenPattern.test(saved.viewerToken) &&
-            tokenPattern.test(saved.pairingToken)
-        )
-            return saved
-    } catch {
-        // The active tab can still pair when browser storage is unavailable.
+    const saved = localStorage.getItem(storageKey)
+    if (saved) {
+        return JSON.parse(saved)
     }
 }
 
 function writeKeys(keys: Keys) {
-    try {
-        localStorage.setItem(storageKey, JSON.stringify(keys))
-    } catch {
-        // Storage is optional for the active tab.
-    }
+    localStorage.setItem(storageKey, JSON.stringify(keys))
 }
 
 export function WebCompanion() {
@@ -78,8 +66,8 @@ export function WebCompanion() {
             const saved = readKeys()
             const keys = saved ?? { viewerToken: randomToken(), pairingToken: randomToken() }
             if (!saved) {
-                writeKeys(keys)
                 await create(keys)
+                writeKeys(keys)
             }
             if (active) setScreen(keys)
         }
