@@ -1,5 +1,6 @@
 import { ConvexError, v } from 'convex/values'
 
+import type { Id } from './_generated/dataModel'
 import { query, type QueryCtx } from './_generated/server'
 
 export const pair = query({
@@ -10,24 +11,40 @@ export const pair = query({
             throw new ConvexError('Provide either a device ID or a screen ID.')
         }
         if (deviceId !== undefined) {
-            return pairForDevice(ctx, id)
+            const device = await deviceById(ctx, id)
+            if (!device) {
+                return null
+            }
+            const pair = await pairForDevice(ctx, device._id)
+            return pair && { ...pair, theme: device.theme }
         }
 
         const pair = await pairForScreen(ctx, id)
-        return pair ? { screenId: pair.screenId, theme: pair.theme } : null
+        if (!pair) {
+            return null
+        }
+        const device = await ctx.db.get('devices', pair.deviceId)
+        return device ? { screenId: pair.screenId, theme: device.theme } : null
     }
 })
 
-export function pairForDevice(ctx: QueryCtx, deviceId: string) {
+export function deviceById(ctx: QueryCtx, deviceId: string) {
     return ctx.db
-        .query('companionPairs')
+        .query('devices')
+        .withIndex('by_device', (q) => q.eq('deviceId', deviceId))
+        .unique()
+}
+
+export function pairForDevice(ctx: QueryCtx, deviceId: Id<'devices'>) {
+    return ctx.db
+        .query('pairs')
         .withIndex('by_device', (q) => q.eq('deviceId', deviceId))
         .unique()
 }
 
 export function pairForScreen(ctx: QueryCtx, screenId: string) {
     return ctx.db
-        .query('companionPairs')
+        .query('pairs')
         .withIndex('by_screen', (q) => q.eq('screenId', screenId))
         .unique()
 }
