@@ -13,6 +13,13 @@
   "packages": [
     {
       "kind": "remote",
+      "repository": "https://github.com/convex/convex-swift.git",
+      "version": {
+        "version": "0.9.0",
+      },
+    },
+    {
+      "kind": "remote",
       "repository": "https://github.com/stasel/WebRTC.git",
       "version": {
         "version": "158.0.0",
@@ -87,6 +94,11 @@
       ],
       "package-product-members": [
         {
+          "package": "convex-swift",
+          "product-name": "ConvexMobile",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+        {
           "package": "WebRTC",
           "product-name": "WebRTC",
           "build-phase": { "build-phase": "frameworks" },
@@ -95,6 +107,8 @@
       "build-settings": {
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "CODE_SIGN_STYLE": "Automatic",
+        "CONVEX_DEPLOYMENT_URL": "https://proper-mallard-935.convex.cloud",
+        "CONVEX_DEPLOYMENT_URL[sdk=iphonesimulator*]": "https://youthful-bullfrog-485.convex.cloud",
         "CURRENT_PROJECT_VERSION": "1",
         "DEVELOPMENT_TEAM": "29T8632JNF",
         "ENABLE_PREVIEWS": "YES",
@@ -103,7 +117,7 @@
         "INFOPLIST_KEY_CFBundleDisplayName": "Retenio",
         "INFOPLIST_KEY_ITSAppUsesNonExemptEncryption": "NO",
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.education",
-        "INFOPLIST_KEY_NSCameraUsageDescription": "Retenio uses your camera to scan a QR code and sync your conversation with the Retenio companion tool.",
+        "INFOPLIST_KEY_NSCameraUsageDescription": "Retenio uses your camera to scan the pairing code for the web companion.",
         "INFOPLIST_KEY_NSMicrophoneUsageDescription": "Retenio uses your microphone for live conversations with AI.",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
@@ -170,6 +184,7 @@
     "ENABLE_STRICT_OBJC_MSGSEND": "YES",
     "ENABLE_TESTABILITY[config=Debug]": "YES",
     "ENABLE_USER_SCRIPT_SANDBOXING": "YES",
+    "EXCLUDED_ARCHS[sdk=iphonesimulator*]": "x86_64",
     "GCC_C_LANGUAGE_STANDARD": "gnu17",
     "GCC_DYNAMIC_NO_PIC[config=Debug]": "NO",
     "GCC_NO_COMMON_BLOCKS": "YES",
