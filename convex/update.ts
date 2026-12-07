@@ -11,9 +11,7 @@ export const theme = mutation({
         if (!pair) {
             return false
         }
-        if (pair.theme !== theme) {
-            await ctx.db.patch('companionPairs', pair._id, { theme })
-        }
+        await ctx.db.patch('companionPairs', pair._id, { theme })
         return true
     }
 })

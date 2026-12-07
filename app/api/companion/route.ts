@@ -21,13 +21,8 @@ export async function POST(request: Request) {
         return Response.json({ error: 'Invalid companion request.' }, { status: 400 })
     }
 
-    const url = process.env.NEXT_PUBLIC_CONVEX_URL
-    if (!url) {
-        return Response.json({ error: 'The web companion is unavailable.' }, { status: 503 })
-    }
-
     try {
-        const convex = new ConvexHttpClient(url)
+        const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!)
         const message = input.data
         switch (message.type) {
             case 'pair':

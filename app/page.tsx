@@ -7,7 +7,7 @@ export const instant = false
 const randomBytesAsync = promisify(randomBytes)
 
 export default async function HomePage() {
-    const savedScreenId = (await cookies()).get('retenio.companion.screenId')?.value.match(/^[a-f0-9]{64}$/)?.[0]
+    const savedScreenId = (await cookies()).get('retenio.companion.screenId')?.value
     const screenId = savedScreenId ?? (await randomBytesAsync(32)).toString('hex')
 
     return (

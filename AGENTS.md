@@ -41,6 +41,8 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 
 Update the app and backend together. Skip retrofits, compatibility layers, and migrations for older builds or development data unless explicitly requested.
 
+Start with the happy path. Validate external input where it enters the system and handle failures the feature can actually encounter. Avoid duplicate checks, speculative fallbacks, and retries without a demonstrated need.
+
 ## Code style
 
 Always use curly braces for `if`, `else if`, and `else` bodies, even when they contain a single statement.
