@@ -33,7 +33,7 @@ struct ContentView: View {
             let titleScale = min(1, min(width / 340, headerHeight / 128))
             let visualBottom = voiceY + visualHeight / 2
             let detailsTop = visualBottom + max(16, statusHeight + 8)
-            let detailsHeight = max(0, height - detailsTop - 8)
+            let detailsHeight = max(0, height - detailsTop)
             ZStack {
                 RetenioWordmark()
                     .scaleEffect(titleScale * (call.isPresentingCall ? 2.0 / 3 : 1))
@@ -67,7 +67,7 @@ struct ContentView: View {
                 .position(x: width / 2, y: visualBottom + statusHeight / 2)
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.28), value: workStatus)
                 if (isConnected || call.phase == .ending) && detailsHeight >= 60 {
-                    CallDetails(call: call)
+                    CallDetails(call: call, height: detailsHeight)
                         .frame(width: max(0, width - 48), height: detailsHeight)
                         .position(x: width / 2, y: detailsTop + detailsHeight / 2)
                 }

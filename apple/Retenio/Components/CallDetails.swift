@@ -2,25 +2,40 @@ import SwiftUI
 
 struct CallDetails: View {
     let call: LiveCall
+    let height: CGFloat
     private let settings = AppSettings.shared
+    @ScaledMetric(relativeTo: .body) private var userCaptionHeight = 68.0
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                if let title {
-                    Text(title).font(.subheadline.weight(.medium))
-                        .foregroundStyle(RetenioTheme.accent)
+        let showsRetenioCaption = settings.showsRetenioCaptions && !call.activity.assistantCaption.isEmpty
+        VStack(spacing: 8) {
+            if showsRetenioCaption || title != nil {
+                ScrollView {
+                    VStack(spacing: 14) {
+                        if let title {
+                            Text(title).font(.subheadline.weight(.medium))
+                                .foregroundStyle(RetenioTheme.accent)
+                        }
+                        if showsRetenioCaption {
+                            Text(call.activity.assistantCaption).foregroundStyle(.white)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
                 }
-                if settings.showsUserCaptions && !call.activity.userCaption.isEmpty {
-                    Text(call.activity.userCaption).foregroundStyle(RetenioTheme.inputVoice.opacity(0.85))
-                }
-                if settings.showsRetenioCaptions && !call.activity.assistantCaption.isEmpty {
-                    Text(call.activity.assistantCaption).foregroundStyle(.white)
-                }
+            } else {
+                Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity)
-            .multilineTextAlignment(.center)
+            if settings.showsUserCaptions && !call.activity.userCaption.isEmpty {
+                ScrollView {
+                    Text(call.activity.userCaption)
+                        .foregroundStyle(RetenioTheme.inputVoice.opacity(0.85))
+                        .frame(maxWidth: .infinity)
+                }
+                .defaultScrollAnchor(.bottom)
+                .frame(height: min(userCaptionHeight, height * 0.45))
+            }
         }
+        .multilineTextAlignment(.center)
     }
 
     private var title: String? {
