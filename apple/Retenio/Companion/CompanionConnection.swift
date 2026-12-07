@@ -78,18 +78,14 @@ final class CompanionConnection {
         #endif
         guard let backend else { return }
         let change = connectionChange
-        for attempt in 0..<3 {
-            guard !Task.isCancelled else { return }
-            do {
-                let data = try await backend.send(["type": "theme", "theme": theme.title])
-                let reply = try JSONDecoder().decode(CompanionBackend.Reply.self, from: data)
-                if !Task.isCancelled, change == connectionChange, !isUpdating {
-                    isPaired = reply.paired
-                }
-                return
-            } catch {
-                if attempt < 2 { try? await Task.sleep(for: .milliseconds(500 * (attempt + 1))) }
+        do {
+            let data = try await backend.send(["type": "theme", "theme": theme.title])
+            let reply = try JSONDecoder().decode(CompanionBackend.Reply.self, from: data)
+            if !Task.isCancelled, change == connectionChange, !isUpdating {
+                isPaired = reply.paired
             }
+        } catch {
+            // The next theme change or foreground session will sync again.
         }
     }
 
