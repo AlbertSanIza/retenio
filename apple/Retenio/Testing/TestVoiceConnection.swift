@@ -11,7 +11,6 @@
         private var close: Task<Void, Never>?
         private var muted = false
         private var farewellStartedAt: ContinuousClock.Instant?
-        private var didEmitFarewell = false
 
         init(scenario: Scenario) { self.scenario = scenario }
 
@@ -29,10 +28,12 @@
                 return
             }
             if scenario == .farewell {
-                emit(#"{"type":"session.input_transcript.delta","delta":"Goodbye","start_ms":500,"end_ms":900}"#)
-                emit(#"{"type":"session.delegation.created","offset_ms":1000,"delegation":{"id":"farewell","target":"responses"}}"#)
-                emit(#"{"type":"session.input_transcript.delta","delta":" and thanks!","start_ms":1020,"end_ms":1150}"#)
-                emit(#"{"type":"session.output_transcript.delta","delta":"I'll end the call.","start_ms":1250,"end_ms":1600}"#)
+                emit(#"{"type":"session.input_transcript.delta","delta":"Goodbye and thanks!","start_ms":500,"end_ms":900}"#)
+                farewellStartedAt = .now
+                emit(#"{"type":"session.output_transcript.delta","delta":"Bye for now!","start_ms":1000,"end_ms":2000}"#)
+                try await Task.sleep(for: .milliseconds(1200))
+                emit(#"{"type":"session.delegation.created","offset_ms":2200,"delegation":{"id":"farewell","target":"responses"}}"#)
+                try await Task.sleep(for: .milliseconds(900))
                 emit(
                     #"{"type":"response.event","delegation_id":"farewell","event":{"type":"response.output_item.done","item":{"id":"tool","type":"function_call","name":"end_call","call_id":"end-1"}}}"#
                 )
@@ -47,10 +48,7 @@
 
         func setMuted(_ muted: Bool) { self.muted = muted }
 
-        func resolveVoiceHangup(callIDs: [String], accepted: Bool) {
-            guard scenario == .farewell, callIDs == ["end-1"], accepted else { return }
-            farewellStartedAt = .now
-        }
+        func acknowledgeVoiceHangup(callIDs: [String]) {}
 
         func requestClose() -> Bool {
             close = Task {
@@ -69,15 +67,8 @@
         func audioLevels() async -> (input: Float, output: Float, isOutputAudible: Bool) {
             let input: Float = muted ? 0 : 0.4
             guard scenario == .farewell else { return (input, 0.5, true) }
-            guard let farewellStartedAt else { return (input, 0, false) }
-            let elapsed = farewellStartedAt.duration(to: .now)
-            if elapsed >= .milliseconds(2200), !didEmitFarewell {
-                didEmitFarewell = true
-                emit(#"{"type":"session.output_transcript.delta","delta":"Bye for now!","start_ms":3300,"end_ms":4000}"#)
-            }
-            let playingAcknowledgment = elapsed < .milliseconds(350)
-            let playingFarewell = elapsed >= .milliseconds(2200) && elapsed < .milliseconds(3500)
-            return (input, playingAcknowledgment ? 0.5 : 0, playingAcknowledgment || playingFarewell)
+            let playingFarewell = farewellStartedAt.map { $0.duration(to: .now) < .seconds(1) } == true
+            return (input, playingFarewell ? 0.5 : 0, playingFarewell)
         }
 
         private func emit(_ json: String) {

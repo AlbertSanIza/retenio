@@ -81,7 +81,7 @@ import XCTest
         XCTAssertTrue(app.staticTexts["Bye for now!"].waitForExistence(timeout: 4))
         let call = app.buttons["call-toggle"]
         XCTAssertEqual(call.label, "End call")
-        XCTAssertTrue(call.wait(for: \.label, toEqual: "Start call", timeout: 8))
+        XCTAssertTrue(call.wait(for: \.label, toEqual: "Start call", timeout: 5))
         XCTAssertTrue(call.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         XCTAssertTrue(app.buttons["call-settings"].exists)
     }

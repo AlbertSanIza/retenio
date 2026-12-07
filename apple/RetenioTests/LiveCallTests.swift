@@ -73,7 +73,7 @@
             call.end()
         }
 
-        @Test func continuationErrorDoesNotUndoAnAcceptedHangup() async throws {
+        @Test func acknowledgmentErrorDoesNotUndoAHangup() async throws {
             let connection = Connection()
             let call = LiveCall { connection }
             defer { call.end() }
@@ -85,6 +85,7 @@
                 #"{"type":"response.event","delegation_id":"bye","event":{"type":"response.output_item.done","item":{"id":"tool","type":"function_call","name":"end_call","call_id":"end-1"}}}"#
             )
             try connection.emit(#"{"type":"response.event","delegation_id":"bye","event":{"type":"response.completed"}}"#)
+            #expect(connection.acknowledgedCalls == ["end-1"])
             try connection.emit(#"{"type":"error","error":{"client_event_id":"voice-hangup-test"}}"#)
             try connection.emit(#"{"type":"session.output_transcript.delta","delta":"Bye for now!","end_ms":1800}"#)
 
@@ -116,10 +117,11 @@
             var voice: ConversationVoice?
             var muted = true
             var closeRequests = 0
+            var acknowledgedCalls: [String] = []
             var outputLevel: Float = 0
 
             func connect(voice: ConversationVoice) async throws { self.voice = voice }
-            func resolveVoiceHangup(callIDs: [String], accepted: Bool) {}
+            func acknowledgeVoiceHangup(callIDs: [String]) { acknowledgedCalls += callIDs }
             func setMuted(_ muted: Bool) { self.muted = muted }
             func requestClose() -> Bool {
                 closeRequests += 1
