@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as companion from "../companion.js";
 import type * as tasks from "../tasks.js";
 
 import type {
@@ -17,6 +18,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  companion: typeof companion;
   tasks: typeof tasks;
 }>;
 
