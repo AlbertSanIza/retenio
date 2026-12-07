@@ -1,18 +1,5 @@
 import SwiftUI
 
-struct CallBackground: View {
-    var body: some View {
-        ZStack {
-            LinearGradient(
-                colors: [RetenioTheme.backgroundTop, RetenioTheme.backgroundBottom],
-                startPoint: .topLeading, endPoint: .bottomTrailing, )
-            RadialGradient(
-                colors: [RetenioTheme.accent.opacity(0.16), .clear], center: .topLeading, startRadius: 0, endRadius: 650, )
-        }
-        .ignoresSafeArea()
-    }
-}
-
 /// Morphs side controls behind an anchored call button without sharing its tint.
 struct CallControlGroup<Content: View, Primary: View>: View {
     var showOrigin = true
@@ -153,10 +140,6 @@ struct CallControl: View {
         .allowsHitTesting(visible)
         .accessibilityHidden(!visible)
     }
-}
-
-#Preview("Background") {
-    CallBackground()
 }
 
 #Preview("Call Button") {
