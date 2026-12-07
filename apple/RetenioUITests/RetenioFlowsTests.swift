@@ -148,6 +148,19 @@ import XCTest
         assertCallError(scenario: "disconnected", message: "The voice connection was lost.")
     }
 
+    func testWebCompanionOpensFromHomeScreen() {
+        let app = launch()
+        let companion = app.buttons["Web companion"]
+        let sheet = app.navigationBars["Web companion"]
+
+        XCTAssertTrue(companion.waitForExistence(timeout: 5))
+        companion.tap()
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Scan QR code"].exists)
+        sheet.buttons["Done"].tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+    }
+
     private func launch(scenario: String = "conversation", resetMicrophone: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
