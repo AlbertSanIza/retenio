@@ -24,7 +24,7 @@ if (!destination) {
 }
 
 const buildDir = process.env.RETENIO_BUILD_DIR || `${root}/build/tests`
-const { exitCode } = await $`xcodebuild -project apple/Retenio.xcodeproj -scheme Retenio -configuration Debug \
+const { exitCode } = await $`xcodebuild -project packages/apple/Retenio.xcodeproj -scheme Retenio -configuration Debug \
     -destination ${destination} -derivedDataPath ${buildDir} \
     -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO ${process.argv.slice(2)} test`.nothrow()
 
