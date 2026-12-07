@@ -16,9 +16,9 @@ const themes = {
 }
 
 export function WebCompanion({ screenId, saveScreenId }: { screenId: string; saveScreenId: boolean }) {
-    const pairedTheme = useQuery(api.get.theme, { screenId }) ?? null
+    const pair = useQuery(api.get.pair, { screenId }) ?? null
     const unpair = useMutation(api.session.unpair)
-    const theme = pairedTheme ?? 'Evergreen'
+    const theme = pair?.theme ?? 'Evergreen'
 
     useEffect(() => {
         if (saveScreenId) {
@@ -37,7 +37,7 @@ export function WebCompanion({ screenId, saveScreenId }: { screenId: string; sav
         >
             <section className="row-start-2 flex max-w-full flex-col items-center gap-6 justify-self-center py-[clamp(2rem,7vh,5rem)] min-[521px]:flex-row min-[521px]:gap-8">
                 <h1 className="text-[clamp(3.5rem,8vw,6rem)] leading-none font-semibold tracking-[-0.065em]">Retenio</h1>
-                {pairedTheme === null && (
+                {pair === null && (
                     <Card className="bg-white">
                         <CardContent>
                             <QRCodeSVG
@@ -52,16 +52,16 @@ export function WebCompanion({ screenId, saveScreenId }: { screenId: string; sav
                     </Card>
                 )}
             </section>
-            {pairedTheme && (
-                <footer className="row-start-3 flex min-h-18 flex-wrap items-center justify-end gap-3 self-end">
-                    <p className="text-sm text-muted-foreground" role="status">
-                        Connected to your iPhone
-                    </p>
+            <footer className="row-start-3 grid justify-items-end gap-2 self-end pb-4">
+                {pair && (
                     <Button variant="outline" className="h-11" onClick={() => unpair({ screenId }).catch(console.error)}>
                         Disconnect screen
                     </Button>
-                </footer>
-            )}
+                )}
+                <p className="text-sm text-muted-foreground">
+                    ID <code className="font-mono">{screenId.slice(-8)}</code>
+                </p>
+            </footer>
         </main>
     )
 }
