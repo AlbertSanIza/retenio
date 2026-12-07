@@ -28,12 +28,12 @@ export function WebCompanion({ screenId, saveScreenId }: { screenId: string; sav
 
     return (
         <main
+            data-theme={theme}
             className={cn(
                 'grid min-h-svh grid-rows-[1fr_auto_1fr] bg-background bg-[radial-gradient(ellipse_at_40%_0,var(--companion-glow),transparent_67%)] px-[clamp(1.25rem,5vw,4.5rem)] text-foreground scheme-dark',
                 '[--border:#f8fffb29] [--foreground:#f7f5ee] [--input:var(--border)] [--muted:#f8fffb14] [--ring:var(--primary)]',
                 themes[theme]
             )}
-            data-theme={theme}
         >
             <section className="row-start-2 flex max-w-full flex-col items-center gap-6 justify-self-center py-[clamp(2rem,7vh,5rem)] min-[521px]:flex-row min-[521px]:gap-8">
                 <h1 className="text-[clamp(3.5rem,8vw,6rem)] leading-none font-semibold tracking-[-0.065em]">Retenio</h1>
