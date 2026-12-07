@@ -1,11 +1,11 @@
 import { api } from '@/convex/_generated/api'
-import { companionIdPattern } from '@/lib/companion/protocol'
+import { THEME } from '@/convex/schema'
 import { ConvexHttpClient } from 'convex/browser'
 import { z } from 'zod'
 
-const theme = z.enum(['evergreen', 'midnight', 'plum'])
+const theme = z.enum(THEME.members.map((member) => member.value))
 const instruction = z.discriminatedUnion('type', [
-    z.object({ type: z.literal('pair'), screenId: z.string().regex(companionIdPattern), theme }),
+    z.object({ type: z.literal('pair'), screenId: z.string().regex(/^[a-f0-9]{64}$/), theme }),
     z.object({ type: z.literal('theme'), theme }),
     z.object({ type: z.literal('disconnect') })
 ])

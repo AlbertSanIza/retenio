@@ -3,7 +3,6 @@
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { api } from '@/convex/_generated/api'
-import { companionIdPattern, pairingPrefix } from '@/lib/companion/protocol'
 import { cn } from 'cn'
 import { useMutation, useQuery } from 'convex/react'
 import { QRCodeSVG } from 'qrcode.react'
@@ -11,9 +10,9 @@ import { useState, useSyncExternalStore } from 'react'
 
 const storageKey = 'retenio.companion.screenId'
 const themes = {
-    evergreen: '[--background:#101e1a] [--companion-glow:#17473d] [--muted-foreground:#c4cfc7] [--primary:#a8e3ce]',
-    midnight: '[--background:#0d1728] [--companion-glow:#1c365c] [--muted-foreground:#c0ccdf] [--primary:#a9d0ff]',
-    plum: '[--background:#201321] [--companion-glow:#492741] [--muted-foreground:#ddd0dc] [--primary:#f5bde3]'
+    Evergreen: '[--background:#101e1a] [--companion-glow:#17473d] [--muted-foreground:#c4cfc7] [--primary:#a8e3ce]',
+    Midnight: '[--background:#0d1728] [--companion-glow:#1c365c] [--muted-foreground:#c0ccdf] [--primary:#a9d0ff]',
+    Plum: '[--background:#201321] [--companion-glow:#492741] [--muted-foreground:#ddd0dc] [--primary:#f5bde3]'
 }
 let browserScreenId: string | undefined
 
@@ -22,7 +21,7 @@ function subscribeToScreenId(onChange: () => void) {
         browserScreenId = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, '0')).join('')
         try {
             const saved = localStorage.getItem(storageKey)
-            if (saved && companionIdPattern.test(saved)) browserScreenId = saved
+            if (saved && /^[a-f0-9]{64}$/.test(saved)) browserScreenId = saved
             else localStorage.setItem(storageKey, browserScreenId)
         } catch {
             // The active tab can still pair when browser storage is unavailable.
@@ -42,8 +41,8 @@ export function WebCompanion() {
     const [disconnecting, setDisconnecting] = useState(false)
     const [error, setError] = useState('')
     const pairedTheme = useQuery(api.companion.screen, screenId ? { screenId } : 'skip')
-    const theme = pairedTheme ?? 'evergreen'
-    const pairingCode = screenId ? pairingPrefix + screenId : undefined
+    const theme = pairedTheme ?? 'Evergreen'
+    const pairingCode = screenId ? `retenio:companion:${screenId}` : undefined
 
     async function disconnect() {
         if (!screenId) return
