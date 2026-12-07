@@ -102,6 +102,30 @@
             try connection.emit(#"{"type":"session.closed"}"#)
         }
 
+        @Test func delegationValidationFailureKeepsTheVoiceCallActive() async throws {
+            let connection = Connection()
+            let call = LiveCall { connection }
+            defer { call.end() }
+            call.start()
+            try await connect(call, using: connection)
+
+            try connection.emit(#"{"type":"session.delegation.created","delegation":{"id":"search","target":"responses"}}"#)
+            #expect(call.workStatus == .working)
+            try connection.emit(#"{"type":"error","error":{"code":"responses_validation_failed"}}"#)
+            #expect(call.phase == .connected)
+            #expect(call.workStatus == nil)
+            #expect(call.errorMessage != nil)
+            #expect(connection.closeRequests == 0)
+            try connection.emit(#"{"type":"session.output_transcript.delta","delta":"We can keep talking."}"#)
+            #expect(call.captions.assistant.text == "We can keep talking.")
+            call.end()
+            call.errorMessage = nil
+            try connection.emit(#"{"type":"error","error":{"code":"responses_validation_failed"}}"#)
+            #expect(call.phase == .ending)
+            #expect(call.errorMessage == nil)
+            try connection.emit(#"{"type":"session.closed"}"#)
+        }
+
         private func connect(_ call: LiveCall, using connection: Connection) async throws {
             let deadline = ContinuousClock.now + .seconds(3)
             while connection.voice == nil, call.isPresentingCall, .now < deadline {

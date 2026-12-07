@@ -57,6 +57,7 @@ final class VoiceSession: NSObject, VoiceConnection {
         }
 
         struct ServerError: Decodable {
+            let code: String?
             let client_event_id: String?
         }
 

@@ -233,6 +233,13 @@ final class LiveCall {
         case "error":
             // A rejected tool acknowledgment does not stop the local hang-up.
             if event.error?.client_event_id?.hasPrefix("voice-hangup-") == true { return }
+            if event.error?.code == "responses_validation_failed" {
+                guard isPresentingCall else { return }
+                work = CallWork()
+                workStatus = nil
+                errorMessage = "Search and other voice tools are unavailable for this call. You can keep talking."
+                return
+            }
             fail("GPT Live reported a voice session error.")
         case "session.input_transcript.delta", "session.output_transcript.delta":
             if isPresentingCall { captions.receive(event) }

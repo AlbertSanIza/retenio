@@ -229,7 +229,7 @@ import XCTest
         let app = launch(scenario: scenario)
         grantMicrophoneIfNeeded(in: app)
         app.buttons["call-toggle"].tap()
-        let alert = app.alerts["Audio unavailable"]
+        let alert = app.alerts["Call issue"]
         XCTAssertTrue(alert.waitForExistence(timeout: 8))
         XCTAssertTrue(alert.staticTexts[message].exists)
         alert.buttons["OK"].tap()

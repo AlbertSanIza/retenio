@@ -132,7 +132,7 @@ struct ContentView: View {
             SettingsView(voicePreview: call.voicePreview, canPlayVoicePreview: { call.phase == .idle })
         }
         .alert(
-            "Audio unavailable",
+            "Call issue",
             isPresented: Binding(get: { call.errorMessage != nil }, set: { if !$0 { call.errorMessage = nil } }),
         ) {
             Button("OK") {
