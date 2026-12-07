@@ -44,6 +44,11 @@ struct SettingsView: View {
                     Toggle("Retenio’s Speech", isOn: $settings.showsRetenioCaptions)
                 }
                 .listRowBackground(Rectangle().fill(.fill.quaternary))
+
+                Section("Calls") {
+                    Toggle("Start on Speaker", isOn: $settings.startsCallsOnSpeaker)
+                }
+                .listRowBackground(Rectangle().fill(.fill.quaternary))
             }
             .listSectionSpacing(.compact)
             .scrollContentBackground(.hidden)

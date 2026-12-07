@@ -1,6 +1,8 @@
 import AVFoundation
 import CallKit
+import Combine
 import Observation
+import UIKit
 @preconcurrency import WebRTC
 
 @MainActor @Observable
@@ -26,6 +28,8 @@ final class LiveCall {
     @ObservationIgnored private var meter: Task<Void, Never>?
     @ObservationIgnored private var deadline: Task<Void, Never>?
     @ObservationIgnored private var work = CallWork()
+    @ObservationIgnored private var prefersSpeaker = false
+    @ObservationIgnored private var audioRouteObservers: Set<AnyCancellable> = []
     @ObservationIgnored private lazy var systemCall: SystemCall = {
         let call = SystemCall { try Self.configureAudio() }
         call.onEnd = { [weak self] in self?.finish() }
@@ -72,6 +76,7 @@ final class LiveCall {
         phase = .connecting
         errorMessage = nil
         activity = CallCaptions()
+        prefersSpeaker = AppSettings.shared.startsCallsOnSpeaker
         let connection = VoiceSession()
         session = connection
         connection.onEvent = { [weak self] in self?.receive($0) }
@@ -91,6 +96,7 @@ final class LiveCall {
                     try await systemCall.start(id: UUID())
                 #endif
                 try Task.checkCancellation()
+                startAudioRouting()
                 try await connection.connect(voice: voice)
             } catch {
                 guard !Task.isCancelled, session === connection, phase == .connecting else { return }
@@ -125,22 +131,70 @@ final class LiveCall {
         #endif
     }
 
-    func refreshAudioRoute() {
-        guard phase == .connected else { return }
-        isSpeaker = AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .builtInSpeaker }
-    }
-
     func toggleSpeaker() {
         guard phase == .connected else { return }
+        let previousPreference = prefersSpeaker
+        prefersSpeaker = !audioOutputPorts.contains(.builtInSpeaker)
+        do {
+            try setSpeakerOverride(prefersSpeaker && !isNearEar)
+            refreshAudioRoute(applyPreference: false)
+        } catch {
+            prefersSpeaker = previousPreference
+            errorMessage = "Could not change the audio output."
+        }
+    }
+
+    private var isNearEar: Bool {
+        let device = UIDevice.current
+        return device.isProximityMonitoringEnabled && device.proximityState
+    }
+
+    private var audioOutputPorts: [AVAudioSession.Port] {
+        AVAudioSession.sharedInstance().currentRoute.outputs.map(\.portType)
+    }
+
+    private func startAudioRouting() {
+        let notifications = NotificationCenter.default
+        notifications.publisher(for: AVAudioSession.routeChangeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] notification in
+                let reason = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+                self?.refreshAudioRoute(applyPreference: reason != AVAudioSession.RouteChangeReason.override.rawValue)
+            }
+            .store(in: &audioRouteObservers)
+        notifications.publisher(for: UIDevice.proximityStateDidChangeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refreshAudioRoute() }
+            .store(in: &audioRouteObservers)
         refreshAudioRoute()
+    }
+
+    private func refreshAudioRoute(applyPreference: Bool = true) {
+        guard !audioRouteObservers.isEmpty else { return }
+        let outputs = audioOutputPorts
+        let usesBuiltInOutput = !outputs.isEmpty && outputs.allSatisfy { $0 == .builtInReceiver || $0 == .builtInSpeaker }
+        isSpeaker = outputs.contains(.builtInSpeaker)
+
+        let device = UIDevice.current
+        let shouldMonitor = device.userInterfaceIdiom == .phone && usesBuiltInOutput
+        if device.isProximityMonitoringEnabled != shouldMonitor {
+            device.isProximityMonitoringEnabled = shouldMonitor
+        }
+
+        // Automatic switches are only for the handset's own outputs.
+        let nearEar = isNearEar
+        let speaker = prefersSpeaker && !nearEar
+        if usesBuiltInOutput, applyPreference || nearEar, isSpeaker != speaker {
+            try? setSpeakerOverride(speaker)
+            isSpeaker = audioOutputPorts.contains(.builtInSpeaker)
+        }
+    }
+
+    private func setSpeakerOverride(_ enabled: Bool) throws {
         let rtc = RTCAudioSession.sharedInstance()
         rtc.lockForConfiguration()
         defer { rtc.unlockForConfiguration() }
-        do {
-            try rtc.overrideOutputAudioPort(isSpeaker ? .none : .speaker)
-        } catch {
-            errorMessage = "Could not change the audio output."
-        }
+        try rtc.overrideOutputAudioPort(enabled ? .speaker : .none)
     }
 
     private func receive(_ event: VoiceSession.Event) {
@@ -215,8 +269,13 @@ final class LiveCall {
 
     private func disconnectSession() {
         meter?.cancel()
+        let wasRoutingAudio = !audioRouteObservers.isEmpty
+        audioRouteObservers.removeAll()
         session?.disconnect()
         session = nil
+        if wasRoutingAudio, UIDevice.current.isProximityMonitoringEnabled {
+            UIDevice.current.isProximityMonitoringEnabled = false
+        }
     }
 
     private func finish() {

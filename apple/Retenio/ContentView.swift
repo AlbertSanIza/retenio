@@ -1,5 +1,4 @@
 import AVFoundation
-import Combine
 import SwiftUI
 
 struct ContentView: View {
@@ -31,7 +30,7 @@ struct ContentView: View {
             let statusHeight = isConnected || call.phase == .ending ? min(workStatusHeight, height * 0.25) : 0
             let restingVisualHeight = min(140, max(0, height - headerHeight))
             let visualHeight = min(restingVisualHeight, max(0, height - headerHeight - statusHeight))
-            let voiceY = min(height - visualHeight / 2 - statusHeight, max(headerHeight + visualHeight / 2, height * 0.43))
+            let voiceY = min(height - visualHeight / 2 - statusHeight, max(headerHeight + visualHeight / 2, height * 0.37))
             let restingTitleY = max(headerHeight + restingVisualHeight / 2, height * 0.43)
             let titleScale = min(1, min(width / 340, headerHeight / 128))
             let visualBottom = voiceY + visualHeight / 2
@@ -123,9 +122,6 @@ struct ContentView: View {
             _ = await AVAudioApplication.requestRecordPermission()
             microphonePermission = AVAudioApplication.shared.recordPermission
             requestingMicrophone = false
-        }
-        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification).receive(on: RunLoop.main)) { _ in
-            call.refreshAudioRoute()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { microphonePermission = AVAudioApplication.shared.recordPermission }

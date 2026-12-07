@@ -33,11 +33,16 @@ final class AppSettings {
         didSet { defaults.set(showsRetenioCaptions, forKey: "showsRetenioCaptions") }
     }
 
+    var startsCallsOnSpeaker: Bool {
+        didSet { defaults.set(startsCallsOnSpeaker, forKey: "startsCallsOnSpeaker") }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         theme = AppTheme(rawValue: defaults.string(forKey: "appTheme") ?? "") ?? .evergreen
         voice = ConversationVoice(rawValue: defaults.string(forKey: "conversationVoice") ?? "") ?? .marin
         showsUserCaptions = defaults.object(forKey: "showsUserCaptions") as? Bool ?? true
         showsRetenioCaptions = defaults.object(forKey: "showsRetenioCaptions") as? Bool ?? true
+        startsCallsOnSpeaker = defaults.object(forKey: "startsCallsOnSpeaker") as? Bool ?? true
     }
 }
