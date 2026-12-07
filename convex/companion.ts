@@ -1,7 +1,7 @@
 import { ConvexError, v } from 'convex/values'
 import { companionIdPattern } from '../lib/companion/protocol'
 import { mutation, query, type QueryCtx } from './_generated/server'
-import { companionTheme } from './schema'
+import { THEME } from './schema'
 
 export const screen = query({
     args: { screenId: v.string() },
@@ -9,7 +9,7 @@ export const screen = query({
 })
 
 export const pairScreen = mutation({
-    args: { screenId: v.string(), deviceId: v.string(), theme: companionTheme },
+    args: { screenId: v.string(), deviceId: v.string(), theme: THEME },
     handler: async (ctx, { screenId, deviceId, theme }) => {
         if (!companionIdPattern.test(screenId) || !companionIdPattern.test(deviceId)) throw new ConvexError('Invalid companion ID.')
 
@@ -23,11 +23,15 @@ export const pairScreen = mutation({
 })
 
 export const syncTheme = mutation({
-    args: { deviceId: v.string(), theme: companionTheme },
+    args: { deviceId: v.string(), theme: THEME },
     handler: async (ctx, { deviceId, theme }) => {
         const pair = await pairForDevice(ctx, deviceId)
-        if (!pair) return false
-        if (pair.theme !== theme) await ctx.db.patch('companionPairs', pair._id, { theme })
+        if (!pair) {
+            return false
+        }
+        if (pair.theme !== theme) {
+            await ctx.db.patch('companionPairs', pair._id, { theme })
+        }
         return true
     }
 })
