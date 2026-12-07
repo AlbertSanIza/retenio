@@ -1,25 +1,24 @@
 'use client'
 
-import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { api } from '@/convex/_generated/api'
 import { cn } from 'cn'
 import { useMutation, useQuery } from 'convex/react'
 import { QRCodeSVG } from 'qrcode.react'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
+
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { api } from '@/convex/_generated/api'
 
 const themes = {
     Evergreen: '[--background:#101e1a] [--companion-glow:#17473d] [--muted-foreground:#c4cfc7] [--primary:#a8e3ce]',
     Midnight: '[--background:#0d1728] [--companion-glow:#1c365c] [--muted-foreground:#c0ccdf] [--primary:#a9d0ff]',
     Plum: '[--background:#201321] [--companion-glow:#492741] [--muted-foreground:#ddd0dc] [--primary:#f5bde3]'
 }
+
 export function WebCompanion({ screenId, saveScreenId }: { screenId: string; saveScreenId: boolean }) {
+    const pairedTheme = useQuery(api.get.theme, { screenId }) ?? null
     const unpair = useMutation(api.session.unpair)
-    const [disconnecting, setDisconnecting] = useState(false)
-    const [error, setError] = useState('')
-    const pairedTheme = useQuery(api.get.theme, { screenId })
     const theme = pairedTheme ?? 'Evergreen'
-    const pairingCode = `retenio:companion:${screenId}`
 
     useEffect(() => {
         if (saveScreenId) {
@@ -27,18 +26,6 @@ export function WebCompanion({ screenId, saveScreenId }: { screenId: string; sav
             document.cookie = `retenio.companion.screenId=${screenId}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`
         }
     }, [screenId, saveScreenId])
-
-    async function disconnect() {
-        setError('')
-        setDisconnecting(true)
-        try {
-            await unpair({ screenId })
-        } catch {
-            setError('Couldn’t disconnect this screen. Try again.')
-        } finally {
-            setDisconnecting(false)
-        }
-    }
 
     return (
         <main
@@ -49,9 +36,9 @@ export function WebCompanion({ screenId, saveScreenId }: { screenId: string; sav
             )}
             data-theme={theme}
         >
-            <div className="row-start-2 grid justify-items-center py-[clamp(2rem,7vh,5rem)]">
-                <section className="grid w-fit max-w-full items-center justify-items-center gap-6 min-[521px]:grid-cols-[auto_auto] min-[521px]:gap-8">
-                    <h1 className="text-[clamp(3.5rem,8vw,6rem)] leading-none font-semibold tracking-[-0.065em]">Retenio</h1>
+            <section className="row-start-2 flex max-w-full flex-col items-center gap-6 justify-self-center py-[clamp(2rem,7vh,5rem)] min-[521px]:flex-row min-[521px]:gap-8">
+                <h1 className="text-[clamp(3.5rem,8vw,6rem)] leading-none font-semibold tracking-[-0.065em]">Retenio</h1>
+                {pairedTheme === null && (
                     <Card className="bg-white">
                         <CardContent>
                             <QRCodeSVG
@@ -60,29 +47,22 @@ export function WebCompanion({ screenId, saveScreenId }: { screenId: string; sav
                                 title="QR code to connect this screen to Retenio"
                                 className="aspect-square w-53 max-w-full rounded-lg"
                                 size={212}
-                                value={pairingCode}
+                                value={`retenio:companion:${screenId}`}
                             />
                         </CardContent>
                     </Card>
-                </section>
-                {error && (
-                    <p className="mt-4 text-red-200" role="alert">
-                        {error}
+                )}
+            </section>
+            {pairedTheme && (
+                <footer className="row-start-3 flex min-h-18 flex-wrap items-center justify-end gap-3 self-end">
+                    <p className="text-sm text-muted-foreground" role="status">
+                        Connected to your iPhone
                     </p>
-                )}
-            </div>
-            <footer className="row-start-3 flex min-h-18 flex-wrap items-center justify-end gap-3 self-end">
-                {pairedTheme && (
-                    <>
-                        <p className="text-sm text-muted-foreground" role="status">
-                            Connected to your iPhone
-                        </p>
-                        <Button variant="outline" className="h-11" onClick={disconnect} disabled={disconnecting}>
-                            Disconnect screen
-                        </Button>
-                    </>
-                )}
-            </footer>
+                    <Button variant="outline" className="h-11" onClick={() => unpair({ screenId }).catch(console.error)}>
+                        Disconnect screen
+                    </Button>
+                </footer>
+            )}
         </main>
     )
 }
