@@ -13,7 +13,9 @@ import Testing
             #expect(try JSONDecoder().decode([String: String].self, from: body) == ["sdp": "sample offer", "voice": "cedar"])
             return try reply(to: request, status: 201, body: #"{"sdp":"sample answer"}"#)
         }
-        #expect(try await backend.answer(for: "sample offer", voice: .cedar) == "sample answer")
+        let answer = try await backend.answer(for: "sample offer", voice: .cedar)
+        #expect(answer.sdp == "sample answer")
+        #expect(answer.companionTicket == nil)
     }
 
     @Test(arguments: [
