@@ -69,7 +69,8 @@ struct ContentView: View {
                         Spacer(minLength: 8)
                         ZStack {
                             CallControl(
-                                symbol: "gearshape", title: "Settings", visible: call.phase == .idle, namespace: namespace,
+                                symbol: "gearshape", title: "Settings",
+                                visible: call.phase == .idle && permissionTitle == nil, namespace: namespace,
                             ) { showsSettings = true }
                             CallControl(
                                 symbol: "mic.slash.fill", title: "Mute", selected: call.isMuted,
@@ -81,7 +82,7 @@ struct ContentView: View {
                 } primary: { width in
                     CallToggleButton(
                         active: call.isPresentingCall, disabled: requestingMicrophone || call.phase == .ending,
-                        permissionTitle: permissionTitle, expandedWidth: width / 2 - 8, action: performPrimaryAction,
+                        permissionTitle: permissionTitle, expandedWidth: width, action: performPrimaryAction,
                     )
                     .accessibilityLabel(permissionTitle ?? (call.phase == .connecting ? "Cancel call" : (call.isPresentingCall ? "End call" : "Start call")))
                 }
