@@ -14,8 +14,8 @@ struct CompanionSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let screenId {
-                    Section {
+                Section {
+                    if let screenId {
                         Button("Connect this screen") {
                             Task {
                                 if await companion.pair(screenId, theme: AppSettings.shared.theme) {
@@ -23,15 +23,13 @@ struct CompanionSheet: View {
                                 }
                             }
                         }
-                        Button("Scan another code") { scan() }
-                    } footer: {
-                        Text("Your Retenio theme will appear on this screen. Connecting it replaces the previous screen.")
                     }
-                } else {
-                    Section {
-                        Button(companion.isPaired ? "Scan a new screen" : "Scan QR code", systemImage: "qrcode.viewfinder") { scan() }
-                    } footer: {
+                    Button("Scan QR code", systemImage: "qrcode.viewfinder", action: scan)
+                } footer: {
+                    if screenId == nil {
                         Text("Open the Retenio website on the screen you want to connect.")
+                    } else {
+                        Text("Your Retenio theme will appear on this screen. Connecting it replaces the previous screen.")
                     }
                 }
                 if companion.isPaired {
@@ -104,34 +102,25 @@ struct CompanionSheet: View {
 }
 
 private struct CompanionScanner: UIViewControllerRepresentable {
-    let onToken: (String) -> Void
+    let onScreenID: (String) -> Void
     let onFailure: () -> Void
 
-    func makeCoordinator() -> Coordinator { Coordinator(onToken: onToken) }
-
     func makeUIViewController(context: Context) -> ScannerHost {
-        let scanner = DataScannerViewController(
-            recognizedDataTypes: [.barcode(symbologies: [.qr])],
-            qualityLevel: .balanced,
-            recognizesMultipleItems: false,
-            isHighlightingEnabled: true,
-        )
-        scanner.delegate = context.coordinator
-        return ScannerHost(scanner: scanner, onFailure: onFailure)
+        ScannerHost(onScreenID: onScreenID, onFailure: onFailure)
     }
 
     func updateUIViewController(_ controller: ScannerHost, context: Context) {}
 
-    static func dismantleUIViewController(_ controller: ScannerHost, coordinator: Coordinator) {
-        controller.scanner.stopScanning()
-    }
-
-    final class ScannerHost: UIViewController {
-        let scanner: DataScannerViewController
+    final class ScannerHost: UIViewController, DataScannerViewControllerDelegate {
+        private let scanner = DataScannerViewController(
+            recognizedDataTypes: [.barcode(symbologies: [.qr])],
+            isHighlightingEnabled: true,
+        )
+        private let onScreenID: (String) -> Void
         private let onFailure: () -> Void
 
-        init(scanner: DataScannerViewController, onFailure: @escaping () -> Void) {
-            self.scanner = scanner
+        init(onScreenID: @escaping (String) -> Void, onFailure: @escaping () -> Void) {
+            self.onScreenID = onScreenID
             self.onFailure = onFailure
             super.init(nibName: nil, bundle: nil)
         }
@@ -140,6 +129,7 @@ private struct CompanionScanner: UIViewControllerRepresentable {
 
         override func viewDidLoad() {
             super.viewDidLoad()
+            scanner.delegate = self
             addChild(scanner)
             scanner.view.frame = view.bounds
             scanner.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -156,21 +146,16 @@ private struct CompanionScanner: UIViewControllerRepresentable {
             scanner.stopScanning()
             super.viewWillDisappear(animated)
         }
-    }
-
-    final class Coordinator: NSObject, DataScannerViewControllerDelegate {
-        let onToken: (String) -> Void
-        private var finished = false
-        init(onToken: @escaping (String) -> Void) { self.onToken = onToken }
 
         func dataScanner(_ scanner: DataScannerViewController, didAdd items: [RecognizedItem], allItems: [RecognizedItem]) {
-            guard !finished else { return }
+            guard scanner.isScanning else { return }
+            let prefix = "retenio:companion:"
             for case .barcode(let barcode) in items {
-                let prefix = "retenio:companion:"
                 guard let code = barcode.payloadStringValue, code.hasPrefix(prefix) else { continue }
-                finished = true
+                let screenID = code.dropFirst(prefix.count)
+                guard !screenID.isEmpty else { continue }
                 scanner.stopScanning()
-                onToken(String(code.dropFirst(prefix.count)))
+                onScreenID(String(screenID))
                 return
             }
         }

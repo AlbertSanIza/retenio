@@ -25,6 +25,7 @@ struct ContentView: View {
         let isConnected = call.phase == .connected
         let isPresentingCall = call.isPresentingCall
         let workStatus = isConnected ? call.workStatus : nil
+        let activeTheme = scenePhase == .active ? AppSettings.shared.theme : nil
         CallCanvas { geometry in
             let width = geometry.size.width
             let height = geometry.size.height
@@ -134,9 +135,10 @@ struct ContentView: View {
             .accessibilityLabel("Web companion")
         }
         .preferredColorScheme(.dark)
-        .task(id: ThemeSync(theme: AppSettings.shared.theme, scenePhase: scenePhase)) {
-            guard scenePhase == .active else { return }
-            await companion.syncTheme(AppSettings.shared.theme)
+        .task(id: activeTheme) {
+            if let activeTheme {
+                await companion.syncTheme(activeTheme)
+            }
         }
         .task(id: requestingMicrophone) {
             guard requestingMicrophone else { return }
@@ -164,10 +166,6 @@ struct ContentView: View {
         } message: {
             Text(call.errorMessage ?? "")
         }
-    }
-    private struct ThemeSync: Equatable {
-        let theme: AppTheme
-        let scenePhase: ScenePhase
     }
     private var permissionTitle: String? {
         guard !call.isPresentingCall, microphonePermission != .granted else { return nil }
