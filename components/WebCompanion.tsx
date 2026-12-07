@@ -22,8 +22,7 @@ export function WebCompanion({ screenId, saveScreenId }: { screenId: string; sav
 
     useEffect(() => {
         if (saveScreenId) {
-            const secure = window.location.protocol === 'https:' ? '; Secure' : ''
-            document.cookie = `retenio.companion.screenId=${screenId}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`
+            window.cookieStore.set('retenio.companion.screenId', screenId).catch(console.error)
         }
     }, [screenId, saveScreenId])
 
