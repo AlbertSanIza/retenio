@@ -1,7 +1,10 @@
 import { ConvexClient } from 'convex/browser'
 import type { FunctionReturnType } from 'convex/server'
 import { api } from '../convex/_generated/api'
+import type { Presentation } from '../lib/companion/presentation'
+import { Presenter } from '../lib/companion/presenter'
 import { tokenPattern, type Fragment } from '../lib/companion/protocol'
+import { readSources, retainSources, type Source } from '../lib/companion/sources'
 
 type Call = FunctionReturnType<typeof api.companion.sidebandCalls>[number]
 type Status = 'connecting' | 'live' | 'reconnecting'
@@ -55,6 +58,9 @@ class Sideband {
     private flushInterval = setInterval(() => void this.flush(), 300)
     private inFlight = false
     private fragments: Fragment[] = []
+    private sources: Source[] = []
+    private presentation?: Presentation
+    private presenter: Presenter
 
     constructor(
         private client: ConvexClient,
@@ -62,6 +68,14 @@ class Sideband {
         private apiKey: string,
         private call: Call
     ) {
+        this.presenter = new Presenter(apiKey, (presentation) => {
+            this.presentation = presentation
+            void this.flush()
+        })
+        void client
+            .query(api.companion.sidebandSnapshot, { secret, ...call })
+            .catch(() => null)
+            .then((snapshot) => this.presenter.restore(snapshot))
         this.connect()
     }
 
@@ -70,7 +84,9 @@ class Sideband {
         clearTimeout(this.reconnect)
         clearInterval(this.flushInterval)
         this.socket?.close()
+        this.presenter.stop()
         this.fragments = []
+        this.sources = []
     }
 
     private connect() {
@@ -92,7 +108,14 @@ class Sideband {
                 return
             }
             const caption = readCaption(event)
-            if (caption) this.fragments = [...this.fragments.slice(-319), caption]
+            if (caption) {
+                this.fragments = [...this.fragments.slice(-319), caption]
+                this.presenter.receive(caption)
+            }
+            if (event.type === 'response.event') {
+                const sources = readSources(event)
+                if (sources.length) this.sources = retainSources(this.sources, sources)
+            }
         })
         socket.addEventListener('close', () => {
             if (!this.running || this.ended) return
@@ -104,17 +127,33 @@ class Sideband {
     }
 
     private async flush() {
-        if (!this.running || this.inFlight || (!this.ended && this.status === this.publishedStatus && this.fragments.length === 0)) return
+        const hasUpdates = this.ended || this.status !== this.publishedStatus || this.fragments.length > 0 || this.sources.length > 0 || this.presentation
+        if (!this.running || this.inFlight || !hasUpdates) return
         const fragments = this.fragments.splice(0, 64)
+        const sources = this.sources.splice(0)
+        const presentation = this.presentation
+        this.presentation = undefined
         const status = this.status
         const ended = this.ended
         this.inFlight = true
         try {
-            await this.client.mutation(api.companion.updateSideband, { secret: this.secret, ...this.call, status, fragments, ended })
+            await this.client.mutation(api.companion.updateSideband, {
+                secret: this.secret,
+                ...this.call,
+                status,
+                fragments,
+                ...(sources.length ? { sources } : {}),
+                ...(presentation ? { presentation } : {}),
+                ended
+            })
             this.publishedStatus = status
             if (ended) this.stop()
         } catch {
-            if (this.running) this.fragments = [...fragments, ...this.fragments].slice(-320)
+            if (this.running) {
+                this.fragments = [...fragments, ...this.fragments].slice(-320)
+                this.sources = retainSources(sources, this.sources)
+                this.presentation ??= presentation
+            }
         } finally {
             this.inFlight = false
         }

@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from 'convex/server'
 import { v } from 'convex/values'
-import { connection, fragment, theme } from './companionTypes'
+import { connection, fragment, presentation, source, theme } from './companionTypes'
 
 export default defineSchema({
     tasks: defineTable({
@@ -28,6 +28,8 @@ export default defineSchema({
     companionCaptions: defineTable({
         deviceId: v.id('companionDevices'),
         status: connection,
-        fragments: v.array(fragment)
+        fragments: v.array(fragment),
+        sources: v.optional(v.array(source)),
+        presentation: v.optional(presentation)
     }).index('by_device', ['deviceId'])
 })

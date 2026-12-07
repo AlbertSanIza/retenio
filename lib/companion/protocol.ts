@@ -26,14 +26,26 @@ export function retainFragments(current: Fragment[], incoming: Fragment[]) {
 
 export function captionTurns(fragments: Fragment[]) {
     const turns: Caption[] = []
+    const latest: Partial<Record<Caption['speaker'], Caption>> = {}
     const ordered = fragments.map(({ caption }) => caption).sort((a, b) => a.start - b.start)
     for (const caption of ordered) {
-        const last = turns.at(-1)
-        if (last?.speaker === caption.speaker && caption.start <= last.end + 1400) {
+        const last = latest[caption.speaker]
+        const other = latest[caption.speaker === 'user' ? 'retenio' : 'user']
+        // Full-duplex transcripts can interleave while both people finish speaking.
+        // A reply starts a new turn, but overlapping fragments stay with their speaker.
+        const replied =
+            last &&
+            other &&
+            other.start >= last.start &&
+            other.end <= caption.start &&
+            (other.start >= last.end || caption.start - last.end > 500) &&
+            /[\p{L}\p{N}]/u.test(other.text)
+        if (last && !replied && caption.start <= last.end + 1400) {
             last.text = (last.text + caption.text).slice(-3000)
             last.end = Math.max(last.end, caption.end)
         } else {
-            turns.push({ ...caption })
+            latest[caption.speaker] = { ...caption }
+            turns.push(latest[caption.speaker]!)
         }
     }
     return turns.slice(-30)

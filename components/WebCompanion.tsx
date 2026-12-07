@@ -1,7 +1,9 @@
 'use client'
 
 import { api } from '@/convex/_generated/api'
+import type { StudyCard, VisualReference } from '@/lib/companion/presentation'
 import { pairingPrefix, tokenPattern, type Caption } from '@/lib/companion/protocol'
+import type { Source } from '@/lib/companion/sources'
 import usePresence from '@convex-dev/presence/react'
 import { useMutation, useQuery } from 'convex/react'
 import { ScanLine } from 'lucide-react'
@@ -130,7 +132,13 @@ export function WebCompanion() {
             </header>
             <div className={styles.content}>
                 {call ? (
-                    <Transcript key={call.startedAt} captions={call.captions} />
+                    <div className={styles.call} data-layout={call.card ? 'presentation' : call.sources?.length ? 'sources' : 'transcript'}>
+                        {call.card && <VisualCard card={call.card} />}
+                        <div className={styles.conversation}>
+                            <Transcript key={call.startedAt} captions={call.captions} />
+                            {!!call.sources?.length && <CallSources sources={call.sources} />}
+                        </div>
+                    </div>
                 ) : paired ? (
                     <section className={styles.waiting}>
                         <h2>Ready when you are.</h2>
@@ -175,6 +183,129 @@ export function WebCompanion() {
 function ScreenPresence({ room, viewerToken }: { room: string; viewerToken: string }) {
     usePresence(api.presence, room, viewerToken, 5000)
     return null
+}
+
+function VisualCard({ card }: { card: StudyCard }) {
+    if (card.kind === 'quiz') {
+        return (
+            <section className={styles.visualCard} aria-labelledby="study-question">
+                <p className={styles.cardLabel}>Practice question</p>
+                <h2 id="study-question">{card.question}</h2>
+                {card.choices.length > 0 && (
+                    <ul className={styles.choices} aria-label="Answer choices">
+                        {card.choices.map((choice) => (
+                            <li key={choice}>{choice}</li>
+                        ))}
+                    </ul>
+                )}
+                <div className={styles.answer} aria-live="polite">
+                    {card.answer ? (
+                        <>
+                            <p className={styles.cardLabel}>Answer</p>
+                            <p>{card.answer}</p>
+                        </>
+                    ) : card.hint ? (
+                        <>
+                            <p className={styles.cardLabel}>Hint</p>
+                            <p>{card.hint}</p>
+                        </>
+                    ) : (
+                        <p className={styles.cardStatus}>Waiting for your answer…</p>
+                    )}
+                </div>
+            </section>
+        )
+    }
+    if (card.kind === 'options') {
+        return (
+            <section className={styles.visualCard} aria-labelledby="spoken-options">
+                <h2 id="spoken-options">{card.title || 'Options'}</h2>
+                <ul className={styles.choices}>
+                    {card.choices.map((choice) => (
+                        <li key={choice}>{choice}</li>
+                    ))}
+                </ul>
+            </section>
+        )
+    }
+    return (
+        <section className={styles.visualCard} aria-labelledby="visual-reference">
+            <h2 id="visual-reference">{card.title}</h2>
+            {card.images?.length ? (
+                <ReferenceImages key={card.title} images={card.images} />
+            ) : (
+                <p className={styles.cardStatus} role="status">
+                    {card.images ? 'No visual found.' : 'Looking for a visual…'}
+                </p>
+            )}
+        </section>
+    )
+}
+
+function ReferenceImages({ images }: { images: VisualReference[] }) {
+    const [active, setActive] = useState(0)
+    const [failed, setFailed] = useState<string[]>([])
+    const image = images[active] ?? images[0]!
+    return (
+        <div>
+            <figure className={styles.reference}>
+                <div className={styles.referenceFrame}>
+                    {failed.includes(image.url) ? (
+                        <p className={styles.cardStatus}>Image unavailable. You can open the source below.</p>
+                    ) : (
+                        <Image
+                            key={image.url}
+                            src={image.url}
+                            alt={image.caption}
+                            fill
+                            loading="eager"
+                            unoptimized
+                            referrerPolicy="no-referrer"
+                            onError={() => {
+                                const unavailable = [...failed, image.url]
+                                setFailed(unavailable)
+                                const next = images.findIndex((option) => !unavailable.includes(option.url))
+                                if (next !== -1) setActive(next)
+                            }}
+                        />
+                    )}
+                </div>
+                <figcaption>
+                    <p>{image.caption}</p>
+                    <a href={image.source} target="_blank" rel="noopener noreferrer">
+                        {new URL(image.source).hostname}
+                    </a>
+                </figcaption>
+            </figure>
+            {images.length > 1 && (
+                <div className={styles.referencePicker} role="group" aria-label="Related visuals">
+                    {images.map((option, index) => (
+                        <button key={option.url} type="button" className={styles.action} aria-pressed={image === option} onClick={() => setActive(index)}>
+                            Image {index + 1}
+                        </button>
+                    ))}
+                </div>
+            )}
+        </div>
+    )
+}
+
+function CallSources({ sources }: { sources: Source[] }) {
+    return (
+        <aside className={styles.sources} aria-labelledby="call-sources">
+            <h2 id="call-sources">Sources</h2>
+            <ul>
+                {sources.map(({ url, title }) => (
+                    <li key={url}>
+                        <a href={url} target="_blank" rel="noopener noreferrer">
+                            {title}
+                        </a>
+                        <p>{new URL(url).hostname}</p>
+                    </li>
+                ))}
+            </ul>
+        </aside>
+    )
 }
 
 function Transcript({ captions }: { captions: Caption[] }) {

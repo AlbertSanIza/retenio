@@ -1,10 +1,11 @@
 import { ConvexError, v } from 'convex/values'
 import { callLifetime, captionTurns, pairingLifetime, retainFragments, sessionPattern, tokenPattern } from '../lib/companion/protocol'
+import { retainSources } from '../lib/companion/sources'
 import { internal } from './_generated/api'
 import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
 import { findScreen, presence, tokenHash } from './companionAccess'
-import { connection, fragment, theme } from './companionTypes'
+import { connection, fragment, presentation, source, theme } from './companionTypes'
 
 function authenticate(secret: string) {
     const expected = process.env.RETENIO_COMPANION_SECRET
@@ -87,7 +88,9 @@ export const screen = query({
                 ? {
                       startedAt: call.issuedAt,
                       status: live ? live.status : ('connecting' as const),
-                      captions: live ? captionTurns(live.fragments) : []
+                      captions: live ? captionTurns(live.fragments) : [],
+                      sources: live?.sources ?? [],
+                      card: live?.presentation?.card ?? null
                   }
                 : null
         }
@@ -229,9 +232,11 @@ export const updateSideband = mutation({
         sessionId: v.string(),
         status: v.optional(connection),
         fragments: v.optional(v.array(fragment)),
+        sources: v.optional(v.array(source)),
+        presentation: v.optional(presentation),
         ended: v.optional(v.boolean())
     },
-    handler: async (ctx, { secret, deviceId, screenId, sessionId, status, fragments, ended }) => {
+    handler: async (ctx, { secret, deviceId, screenId, sessionId, status, fragments, sources, presentation, ended }) => {
         authenticate(secret)
         const device = await ctx.db.get('companionDevices', deviceId)
         if (!device?.receivesSideband || device.call?.id !== sessionId || device.screenId !== screenId) return
@@ -239,9 +244,22 @@ export const updateSideband = mutation({
         const current = await findCaptions(ctx, deviceId)
         const update = {
             status: status ?? current?.status ?? ('connecting' as const),
-            fragments: fragments ? retainFragments(current?.fragments ?? [], fragments.slice(0, 64)) : (current?.fragments ?? [])
+            fragments: fragments ? retainFragments(current?.fragments ?? [], fragments.slice(0, 64)) : (current?.fragments ?? []),
+            sources: sources?.length ? retainSources(current?.sources ?? [], sources.slice(0, 8)) : current?.sources,
+            presentation: presentation && presentation.through >= (current?.presentation?.through ?? -1) ? presentation : current?.presentation
         }
         if (current) await ctx.db.patch('companionCaptions', current._id, update)
         else await ctx.db.insert('companionCaptions', { deviceId, ...update })
+    }
+})
+
+export const sidebandSnapshot = query({
+    args: { secret: v.string(), deviceId: v.id('companionDevices'), screenId: v.id('companionScreens'), sessionId: v.string() },
+    handler: async (ctx, { secret, deviceId, screenId, sessionId }) => {
+        authenticate(secret)
+        const device = await ctx.db.get('companionDevices', deviceId)
+        if (!device?.receivesSideband || device.call?.id !== sessionId || device.screenId !== screenId) return null
+        const current = await findCaptions(ctx, deviceId)
+        return { presentation: current?.presentation, fragments: current?.fragments ?? [] }
     }
 })
