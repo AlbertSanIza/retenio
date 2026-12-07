@@ -9,14 +9,15 @@ struct VoiceHangup {
 
     private struct Farewell {
         let requestedAt: ContinuousClock.Instant
-        let inputEndMS: Double
+        let delegationOffsetMS: Double
         var lastAudibleAt: ContinuousClock.Instant?
     }
 
+    private static let speechGapMS = 600.0
     private var offsets: [String: Double] = [:]
     private var calls: [String: [String]] = [:]
     private var seenCalls: Set<String> = []
-    private var latestSpeechStart: Double?
+    private var speechStartMS: Double?
     private var inputEndMS = 0.0
     private var farewell: Farewell?
 
@@ -24,9 +25,12 @@ struct VoiceHangup {
         switch event.type {
         case "session.input_transcript.delta":
             if let start = event.start_ms, let text = event.delta, text.unicodeScalars.contains(where: CharacterSet.letters.contains) {
-                latestSpeechStart = max(latestSpeechStart ?? start, start)
+                // GPT-Live streams fragments of an utterance, including across a delegation's offset.
+                if speechStartMS == nil || start - inputEndMS >= Self.speechGapMS {
+                    speechStartMS = start
+                    if let farewell, start >= farewell.delegationOffsetMS { cancel() }
+                }
                 inputEndMS = max(inputEndMS, event.end_ms ?? start)
-                if let farewell, start >= farewell.inputEndMS + 300 { cancel() }
             }
         case "session.delegation.created":
             if let delegation = event.delegation, delegation.target == "responses" {
@@ -55,11 +59,11 @@ struct VoiceHangup {
             let callIDs = calls.removeValue(forKey: id)
             guard response.type == "response.completed", let callIDs else { return nil }
             // A delayed result can arrive after the caller has already moved on.
-            let accepted = offset.map { (latestSpeechStart ?? -.infinity) < $0 } ?? false
-            if accepted, farewell == nil {
-                farewell = Farewell(requestedAt: now, inputEndMS: inputEndMS)
+            guard let offset, (speechStartMS ?? -.infinity) < offset else {
+                return Resolution(callIDs: callIDs, accepted: false)
             }
-            return Resolution(callIDs: callIDs, accepted: accepted)
+            if farewell == nil { farewell = Farewell(requestedAt: now, delegationOffsetMS: offset) }
+            return Resolution(callIDs: callIDs, accepted: true)
         default:
             break
         }

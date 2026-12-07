@@ -8,7 +8,7 @@ protocol VoiceConnection: AnyObject {
     var onEvent: ((VoiceSession.Event) -> Void)? { get set }
     var onDisconnect: (() -> Void)? { get set }
     func connect(voice: ConversationVoice) async throws
-    func resolveVoiceHangup(callIDs: [String], accepted: Bool) -> Bool
+    func resolveVoiceHangup(callIDs: [String], accepted: Bool)
     func setMuted(_ muted: Bool)
     func requestClose() -> Bool
     func disconnect()
@@ -118,7 +118,7 @@ final class VoiceSession: NSObject, VoiceConnection {
         send(Data(#"{"type":"session.close"}"#.utf8))
     }
 
-    func resolveVoiceHangup(callIDs: [String], accepted: Bool) -> Bool {
+    func resolveVoiceHangup(callIDs: [String], accepted: Bool) {
         struct Result: Encodable {
             struct Item: Encodable {
                 let type = "function_call_output"
@@ -132,9 +132,14 @@ final class VoiceSession: NSObject, VoiceConnection {
         let output = accepted ? "Say one brief farewell. The app will then end the call." : "Keep the call open and listen to the caller."
         for id in callIDs {
             let result = Result(item: .init(call_id: id, output: output))
-            guard let data = try? JSONEncoder().encode(result), send(data) else { return false }
+            guard let data = try? JSONEncoder().encode(result), send(data) else {
+                Self.logger.error("Could not send the voice hang-up result")
+                return
+            }
         }
-        return send(Data(#"{"type":"response.create","event_id":"voice-hangup-\#(UUID())"}"#.utf8))
+        if !send(Data(#"{"type":"response.create","event_id":"voice-hangup-\#(UUID())"}"#.utf8)) {
+            Self.logger.error("Could not continue after the voice hang-up result")
+        }
     }
 
     private func send(_ data: Data) -> Bool {

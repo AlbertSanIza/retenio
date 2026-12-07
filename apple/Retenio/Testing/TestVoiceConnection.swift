@@ -28,8 +28,9 @@
                 return
             }
             if scenario == .farewell {
-                emit(#"{"type":"session.input_transcript.delta","delta":"Goodbye!","start_ms":500,"end_ms":900}"#)
+                emit(#"{"type":"session.input_transcript.delta","delta":"Goodbye","start_ms":500,"end_ms":900}"#)
                 emit(#"{"type":"session.delegation.created","offset_ms":1000,"delegation":{"id":"farewell","target":"responses"}}"#)
+                emit(#"{"type":"session.input_transcript.delta","delta":" and thanks!","start_ms":1020,"end_ms":1150}"#)
                 emit(
                     #"{"type":"response.event","delegation_id":"farewell","event":{"type":"response.output_item.done","item":{"id":"tool","type":"function_call","name":"end_call","call_id":"end-1"}}}"#
                 )
@@ -44,11 +45,10 @@
 
         func setMuted(_ muted: Bool) { self.muted = muted }
 
-        func resolveVoiceHangup(callIDs: [String], accepted: Bool) -> Bool {
-            guard scenario == .farewell, callIDs == ["end-1"], accepted else { return false }
+        func resolveVoiceHangup(callIDs: [String], accepted: Bool) {
+            guard scenario == .farewell, callIDs == ["end-1"], accepted else { return }
             farewellStartedAt = .now
             emit(#"{"type":"session.output_transcript.delta","delta":"Bye for now!","start_ms":1200,"end_ms":1800}"#)
-            return true
         }
 
         func requestClose() -> Bool {

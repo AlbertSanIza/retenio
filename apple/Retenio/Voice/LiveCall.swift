@@ -200,10 +200,8 @@ final class LiveCall {
     }
 
     private func receive(_ event: VoiceSession.Event) {
-        if phase == .connected, let resolution = voiceHangup.receive(event),
-            session?.resolveVoiceHangup(callIDs: resolution.callIDs, accepted: resolution.accepted) != true
-        {
-            voiceHangup.cancel()
+        if phase == .connected, let resolution = voiceHangup.receive(event) {
+            session?.resolveVoiceHangup(callIDs: resolution.callIDs, accepted: resolution.accepted)
         }
         switch event.type {
         case "session.started":
@@ -233,10 +231,8 @@ final class LiveCall {
             phase = .ending
             endSystemCall()
         case "error":
-            if event.error?.client_event_id?.hasPrefix("voice-hangup-") == true {
-                voiceHangup.cancel()
-                return
-            }
+            // An accepted hang-up can still finish locally if the farewell request fails.
+            if event.error?.client_event_id?.hasPrefix("voice-hangup-") == true { return }
             fail("GPT Live reported a voice session error.")
         case "session.input_transcript.delta", "session.output_transcript.delta":
             if isPresentingCall { captions.receive(event) }

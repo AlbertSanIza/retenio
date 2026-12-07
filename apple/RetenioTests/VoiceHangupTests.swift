@@ -41,9 +41,23 @@ import Testing
         #expect(!shouldEnd)
     }
 
+    @Test func fragmentsOfTheSameGoodbyeDoNotBlockOrCancelHangup() throws {
+        let now = ContinuousClock.now
+        var hangup = VoiceHangup()
+        _ = hangup.receive(try event(#"{"type":"session.input_transcript.delta","delta":"Goodbye","start_ms":500,"end_ms":900}"#))
+        _ = hangup.receive(try event(#"{"type":"session.input_transcript.delta","delta":" and","start_ms":1020,"end_ms":1150}"#))
+        let result = try #require(request(&hangup, at: now))
+        #expect(result.accepted)
+
+        _ = hangup.receive(try event(#"{"type":"session.input_transcript.delta","delta":" thanks!","start_ms":1450,"end_ms":1630}"#))
+        let shouldEnd = hangup.shouldEnd(outputLevel: 0, at: now + .seconds(8))
+        #expect(shouldEnd)
+    }
+
     @Test func rejectsADelayedToolResultAfterNewSpeech() throws {
         let now = ContinuousClock.now
         var hangup = VoiceHangup()
+        _ = hangup.receive(try event(#"{"type":"session.input_transcript.delta","delta":"Bye","start_ms":300,"end_ms":750}"#))
         _ = hangup.receive(try event(#"{"type":"session.input_transcript.delta","delta":"Wait","start_ms":1500}"#))
         let result = try #require(request(&hangup, at: now))
         #expect(!result.accepted)
