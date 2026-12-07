@@ -9,9 +9,7 @@ export const pair = query({
         if (!pair) {
             return null
         }
-        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pair.deviceId))
-        const fingerprint = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
-        return { devicePublicId: `device_${fingerprint}`, theme: pair.theme }
+        return { theme: pair.theme }
     }
 })
 
