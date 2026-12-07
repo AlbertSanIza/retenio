@@ -160,7 +160,7 @@ final class LiveCall {
                     guard !Task.isCancelled, let self else { return }
                     inputLevel = isMuted ? 0 : levels.input
                     level = levels.output
-                    try? await Task.sleep(for: .milliseconds(100))
+                    try? await Task.sleep(for: .milliseconds(55))
                 }
             }
         case "session.closed":

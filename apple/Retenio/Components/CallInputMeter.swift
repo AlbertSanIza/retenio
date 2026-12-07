@@ -30,7 +30,7 @@ struct InputVoiceMeter: View {
         }
         .frame(height: 22)
         .foregroundStyle(muted ? Color.white.opacity(0.4) : RetenioTheme.inputVoice.opacity(0.45 + 0.55 * intensity))
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: intensity)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.055), value: intensity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Your microphone")
         .accessibilityAddTraits(.updatesFrequently)

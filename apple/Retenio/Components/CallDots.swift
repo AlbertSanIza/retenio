@@ -16,7 +16,7 @@ struct CallDots: View {
     @State private var separation = 0.0
     @State private var motionStartedAt: Date?
     @State private var transitionGeneration = 0
-    @State private var voiceLevel = Envelope(initialValue: 0, attack: 0.09, release: 0.28)
+    @State private var voiceLevel = Envelope(initialValue: 0, attack: 0.035, release: 0.11)
     @State private var brightness = Envelope(initialValue: 1, attack: 0.07, release: 0.18)
 
     private var presentation: CallVisualState { visualState ?? CallVisualState(active: active, connected: true) }
@@ -25,6 +25,7 @@ struct CallDots: View {
     var body: some View {
         let tintedGlass = glass?.tint(tint.opacity(glassTintStrength))
         let opacityTarget: Double? = presentation.active ? (presentation.connected && isQuiet ? 0.5 : 1) : nil
+        let levelTarget = isQuiet || !level.isFinite ? 0 : Double(max(0, min(1, level)))
         // Keep the container outside the per-frame and morph updates.
         GlassEffectContainer(spacing: 8) {
             TimelineView(.animation(paused: !presentation.active || still || scenePhase != .active)) { timeline in
@@ -37,7 +38,7 @@ struct CallDots: View {
                     time: still ? 0 : timeline.date.timeIntervalSinceReferenceDate,
                     motionTime: elapsed,
                     motionAmount: ramp * ramp * (3 - 2 * ramp),
-                    level: voiceLevel.value(at: timeline.date) * speechAmount,
+                    level: voiceLevel.value(at: timeline.date),
                     breathAmount: 0.3 + 0.7 * speechAmount,
                     motionDisabled: still,
                     tint: tint,
@@ -52,8 +53,8 @@ struct CallDots: View {
             transition(to: new, animated: old.active && new.active && old != new)
         }
         .onChange(of: still) { _, _ in transition(to: presentation, animated: false) }
-        .onChange(of: level, initial: true) { _, new in
-            voiceLevel.update(to: new.isFinite ? Double(max(0, min(1, new))) : 0)
+        .onChange(of: levelTarget, initial: true) { _, target in
+            voiceLevel.update(to: target)
         }
         .onChange(of: opacityTarget, initial: true) { _, target in
             if let target { brightness.update(to: target) }
