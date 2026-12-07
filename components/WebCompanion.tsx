@@ -11,7 +11,7 @@ import { cn } from 'cn'
 import { useMutation, useQuery } from 'convex/react'
 import { ScanLine } from 'lucide-react'
 import Image from 'next/image'
-import QRCode from 'qrcode'
+import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useRef, useState } from 'react'
 
 const storageKey = 'retenio.companion'
@@ -23,7 +23,6 @@ const themes = {
 const titleClass = 'text-[clamp(2.25rem,5vw,3.75rem)] leading-[1.04] font-semibold tracking-[-0.065em] text-balance'
 const sidebarTitleClass = 'mb-5 text-[clamp(1.4rem,3vw,1.8rem)] leading-tight font-semibold tracking-tight text-balance'
 type Keys = { viewerToken: string; pairingToken: string }
-type Screen = Keys & { qr: string }
 
 function randomToken() {
     return Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, '0')).join('')
@@ -52,15 +51,10 @@ function writeKeys(keys: Keys) {
     }
 }
 
-async function makeScreen(keys: Keys): Promise<Screen> {
-    const qr = await QRCode.toDataURL(pairingPrefix + keys.pairingToken, { width: 420, margin: 4, errorCorrectionLevel: 'M' })
-    return { ...keys, qr }
-}
-
 export function WebCompanion() {
     const create = useMutation(api.companion.createScreen)
     const forget = useMutation(api.companion.forgetScreen)
-    const [screen, setScreen] = useState<Screen>()
+    const [screen, setScreen] = useState<Keys>()
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
     const state = useQuery(api.companion.screen, screen ? { viewerToken: screen.viewerToken } : 'skip')
@@ -87,8 +81,7 @@ export function WebCompanion() {
                 writeKeys(keys)
                 await create(keys)
             }
-            const screen = await makeScreen(keys)
-            if (active) setScreen(screen)
+            if (active) setScreen(keys)
         }
         void openScreen()
             .catch(() => {
@@ -107,9 +100,9 @@ export function WebCompanion() {
         setError('')
         try {
             const keys = { viewerToken: randomToken(), pairingToken: randomToken() }
-            const [screen] = await Promise.all([makeScreen(keys), create(keys)])
+            await create(keys)
             writeKeys(keys)
-            setScreen(screen)
+            setScreen(keys)
         } catch {
             setError('Couldn’t load the pairing code. Try again.')
         } finally {
@@ -181,13 +174,14 @@ export function WebCompanion() {
                             <p className="text-muted-foreground">Open Web companion in Retenio, then scan this code.</p>
                         </div>
                         {screen && state?.paired === false ? (
-                            <Image
+                            <QRCodeSVG
                                 className="aspect-square w-53 max-w-full rounded-xl"
-                                alt="QR code to connect this screen to Retenio"
-                                src={screen.qr}
-                                width={212}
-                                height={212}
-                                unoptimized
+                                role="img"
+                                title="QR code to connect this screen to Retenio"
+                                value={pairingPrefix + screen.pairingToken}
+                                size={212}
+                                level="M"
+                                marginSize={4}
                             />
                         ) : loading || (screen && state === undefined) ? (
                             <div
