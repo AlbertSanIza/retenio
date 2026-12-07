@@ -1,3 +1,5 @@
+import { tokenPattern } from '@/lib/companion/protocol'
+import { issueCallTicket } from '@/lib/companion/server'
 import { z } from 'zod'
 
 const offerSchema = z.object({
@@ -6,7 +8,8 @@ const offerSchema = z.object({
         .max(65_536)
         .regex(/^v=0\r?\n/)
         .regex(/^m=audio \d+ /m),
-    voice: z.enum(['alloy', 'ash', 'ballad', 'cedar', 'coral', 'echo', 'marin', 'sage', 'shimmer', 'verse'])
+    voice: z.enum(['alloy', 'ash', 'ballad', 'cedar', 'coral', 'echo', 'marin', 'sage', 'shimmer', 'verse']),
+    deviceToken: z.string().regex(tokenPattern).optional()
 })
 
 export async function POST(request: Request) {
@@ -15,7 +18,8 @@ export async function POST(request: Request) {
         return Response.json({ error: 'Invalid Request' }, { status: 400 })
     }
     try {
-        const { sdp, voice } = offer.data
+        const { sdp, voice, deviceToken } = offer.data
+        const issuedAt = Date.now()
         const response = await fetch('https://api.openai.com/v1/live/sessions', {
             method: 'POST',
             signal: AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]),
@@ -67,7 +71,8 @@ export async function POST(request: Request) {
             const result = await response.json()
             const answer = result.transport?.sdp
             if (typeof answer === 'string' && answer) {
-                return Response.json({ sdp: answer }, { status: 201 })
+                const companionTicket = deviceToken && issueCallTicket(deviceToken, result.session?.id, issuedAt)
+                return Response.json({ sdp: answer, companionTicket }, { status: 201 })
             }
         }
     } catch {

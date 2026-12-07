@@ -8,6 +8,8 @@ struct ContentView: View {
     @State private var microphonePermission: AVAudioApplication.recordPermission
     @State private var requestingMicrophone = false
     @State private var showsSettings = false
+    @State private var showsCompanion = false
+    @State private var companion = CompanionConnection()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .footnote) private var workStatusHeight = 24.0
 
@@ -118,7 +120,24 @@ struct ContentView: View {
             }
         }
         .animation(reduceMotion ? nil : .smooth(duration: 0.45), value: microphonePermission)
+        .overlay(alignment: .topTrailing) {
+            Button {
+                showsCompanion = true
+            } label: {
+                Image(systemName: companion.isPaired ? "display.and.arrow.down" : "display")
+                    .font(.body.weight(.medium))
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.glass)
+            .padding(.top, 6)
+            .padding(.trailing, 16)
+            .accessibilityLabel("Web companion")
+        }
         .preferredColorScheme(.dark)
+        .task(id: ThemeSync(theme: AppSettings.shared.theme, scenePhase: scenePhase)) {
+            guard scenePhase == .active else { return }
+            await companion.syncTheme(AppSettings.shared.theme)
+        }
         .task(id: requestingMicrophone) {
             guard requestingMicrophone else { return }
             _ = await AVAudioApplication.requestRecordPermission()
@@ -131,6 +150,9 @@ struct ContentView: View {
         .sheet(isPresented: $showsSettings) {
             SettingsView(voicePreview: call.voicePreview, canPlayVoicePreview: { call.phase == .idle })
         }
+        .sheet(isPresented: $showsCompanion) {
+            CompanionSheet(companion: companion)
+        }
         .alert(
             "Audio unavailable",
             isPresented: Binding(get: { call.errorMessage != nil }, set: { if !$0 { call.errorMessage = nil } }),
@@ -142,6 +164,10 @@ struct ContentView: View {
         } message: {
             Text(call.errorMessage ?? "")
         }
+    }
+    private struct ThemeSync: Equatable {
+        let theme: AppTheme
+        let scenePhase: ScenePhase
     }
     private var permissionTitle: String? {
         guard !call.isPresentingCall, microphonePermission != .granted else { return nil }
