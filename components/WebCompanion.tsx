@@ -1,6 +1,5 @@
 'use client'
 
-import usePresence from '@convex-dev/presence/react'
 import { cn } from 'cn'
 import { useMutation, useQuery } from 'convex/react'
 import Image from 'next/image'
@@ -10,9 +9,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { api } from '@/convex/_generated/api'
-import type { StudyCard, VisualReference } from '@/lib/companion/presentation'
-import type { Caption } from '@/lib/companion/protocol'
-import type { Source } from '@/lib/companion/sources'
+import type { Presentation, StudyCard, VisualReference } from '@/lib/companion/presentation'
+import { captionTurns, retainFragments, type Caption, type Fragment } from '@/lib/companion/protocol'
+import { retainSources, type Source } from '@/lib/companion/sources'
 
 const themes = {
     Evergreen: '[--background:#101e1a] [--companion-glow:#17473d] [--muted-foreground:#c4cfc7] [--primary:#a8e3ce]',
@@ -24,8 +23,8 @@ const sidebarTitleClass = 'mb-5 text-[clamp(1.4rem,3vw,1.8rem)] leading-tight fo
 
 export function WebCompanion({ screenId, saveScreenId }: { screenId: string; saveScreenId: boolean }) {
     const pair = useQuery(api.get.pair, { screenId }) ?? null
-    const live = pair && 'call' in pair ? pair : null
-    const call = live?.call
+    const startedAt = pair?.callStartedAt
+    const [endedCall, setEndedCall] = useState<number>()
     const unpair = useMutation(api.session.unpair)
     const theme = pair?.theme ?? 'Evergreen'
 
@@ -44,33 +43,8 @@ export function WebCompanion({ screenId, saveScreenId }: { screenId: string; sav
                 themes[theme]
             )}
         >
-            {call && live ? (
-                <>
-                    <ScreenPresence room={live.pairId} screenId={screenId} />
-                    <div className="row-start-2 mx-auto w-full max-w-272 min-w-0 py-8">
-                        {call.status !== 'live' && (
-                            <p className="mb-4 text-sm text-muted-foreground" role="status">
-                                {call.status === 'reconnecting' ? 'Reconnecting' : 'Connecting to call'}
-                            </p>
-                        )}
-                        <div
-                            className={cn(
-                                'grid w-full gap-8',
-                                call.card
-                                    ? 'min-[740px]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]'
-                                    : call.sources.length
-                                      ? 'min-[740px]:grid-cols-[minmax(0,2.5fr)_minmax(12rem,1fr)]'
-                                      : 'mx-auto max-w-184'
-                            )}
-                        >
-                            {call.card && <VisualCard card={call.card} />}
-                            <div className={call.card ? 'grid min-w-0 gap-7' : 'contents'}>
-                                <Transcript key={call.startedAt} captions={call.captions} compact={!!call.card} />
-                                {!!call.sources.length && <CallSources sources={call.sources} />}
-                            </div>
-                        </div>
-                    </div>
-                </>
+            {startedAt && startedAt !== endedCall ? (
+                <LiveCompanion key={startedAt} startedAt={startedAt} onEnd={setEndedCall} />
             ) : (
                 <section className="row-start-2 flex max-w-full flex-col items-center gap-6 justify-self-center py-[clamp(2rem,7vh,5rem)] min-[521px]:flex-row min-[521px]:gap-8">
                     <h1 className="text-[clamp(3.5rem,8vw,6rem)] leading-none font-semibold tracking-[-0.065em]">Retenio</h1>
@@ -104,9 +78,54 @@ export function WebCompanion({ screenId, saveScreenId }: { screenId: string; sav
     )
 }
 
-function ScreenPresence({ room, screenId }: { room: string; screenId: string }) {
-    usePresence(api.presence, room, screenId, 5000)
-    return null
+function LiveCompanion({ startedAt, onEnd }: { startedAt: number; onEnd: (startedAt: number) => void }) {
+    const [fragments, setFragments] = useState<Fragment[]>([])
+    const [sources, setSources] = useState<Source[]>([])
+    const [card, setCard] = useState<StudyCard | null>(null)
+
+    useEffect(() => {
+        const stream = new EventSource(`/api/companion?call=${startedAt}`)
+        stream.onmessage = ({ data }) => {
+            const update = JSON.parse(data) as { fragment?: Fragment; sources?: Source[]; presentation?: Presentation }
+            if (update.fragment) {
+                const fragment = update.fragment
+                setFragments((current) => retainFragments(current, [fragment]))
+            }
+            if (update.sources) {
+                const sources = update.sources
+                setSources((current) => retainSources(current, sources))
+            }
+            if (update.presentation) {
+                setCard(update.presentation.card)
+            }
+        }
+        stream.addEventListener('ended', () => {
+            stream.close()
+            onEnd(startedAt)
+        })
+        return () => stream.close()
+    }, [startedAt, onEnd])
+
+    return (
+        <div className="row-start-2 mx-auto w-full max-w-272 min-w-0 py-8">
+            <div
+                className={cn(
+                    'grid w-full gap-8',
+                    card
+                        ? 'min-[740px]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]'
+                        : sources.length
+                          ? 'min-[740px]:grid-cols-[minmax(0,2.5fr)_minmax(12rem,1fr)]'
+                          : 'mx-auto max-w-184'
+                )}
+            >
+                {card && <VisualCard card={card} />}
+                <div className={card ? 'grid min-w-0 gap-7' : 'contents'}>
+                    <Transcript captions={captionTurns(fragments)} compact={!!card} />
+                    {!!sources.length && <CallSources sources={sources} />}
+                </div>
+            </div>
+        </div>
+    )
 }
 
 function VisualCard({ card }: { card: StudyCard }) {

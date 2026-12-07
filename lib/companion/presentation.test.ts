@@ -35,6 +35,15 @@ test('an answer cannot use the question itself or a stale utterance', () => {
     expect(applyDisplayAction(card, { kind: 'answer', turn: 3020, text: 'Mars', choices: [] }, [question, answer])).toBeUndefined()
 })
 
+test('adds quiz choices spoken in a separate caption turn', () => {
+    const standaloneQuestion = { ...question, text: 'Which planet is red?' }
+    const choices: Caption = { speaker: 'retenio', start: 1200, end: 2100, text: 'A, Earth. B, Mars.' }
+    const card = applyDisplayAction(undefined, { kind: 'quiz', turn: 5, text: standaloneQuestion.text, choices: [] }, [standaloneQuestion])!
+    expect(
+        applyDisplayAction(card, { kind: 'choices', turn: 1200, text: '', choices: ['A, Earth', 'B, Mars'] }, [standaloneQuestion, choices])?.card
+    ).toMatchObject({ question: standaloneQuestion.text, choices: ['A, Earth', 'B, Mars'], questionEnd: 2100 })
+})
+
 test('options reflect spoken choices and image searches require a caller turn', () => {
     expect(applyDisplayAction(undefined, { kind: 'options', turn: 5, text: 'Planets', choices: ['Earth', 'Mars'] }, [question])?.card).toEqual({
         kind: 'options',

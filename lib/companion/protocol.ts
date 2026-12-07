@@ -50,3 +50,19 @@ export function captionTurns(fragments: Fragment[]) {
     }
     return turns.slice(-30)
 }
+
+type LiveEvent = {
+    type?: unknown
+    event_id?: unknown
+    delta?: unknown
+    start_ms?: unknown
+    end_ms?: unknown
+}
+
+export function readCaption(event: LiveEvent): Fragment | undefined {
+    const speaker = event.type === 'session.input_transcript.delta' ? 'user' : event.type === 'session.output_transcript.delta' ? 'retenio' : null
+    const { event_id: id, delta: text, start_ms: start, end_ms: end } = event
+    if (speaker && typeof id === 'string' && typeof text === 'string' && typeof start === 'number' && typeof end === 'number') {
+        return { id, caption: { speaker, start, end, text } }
+    }
+}
