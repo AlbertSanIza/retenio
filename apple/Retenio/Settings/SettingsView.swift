@@ -5,7 +5,7 @@ struct SettingsView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var showsVoiceOptions = false
     let voicePreview: VoicePreview
-    var canPlayVoicePreview: () -> Bool = { true }
+    let canPlayVoicePreview: () -> Bool
 
     var body: some View {
         NavigationStack {

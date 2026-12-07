@@ -2,7 +2,6 @@ import SwiftUI
 
 /// One set of shapes separates into resting dots, then eases into quiet motion and speech.
 struct CallDots: View {
-    let active: Bool
     let tint: Color
     var level: Float = 0
     var isQuiet = false
@@ -10,7 +9,7 @@ struct CallDots: View {
     var glass: Glass? = .clear
     var glassTintStrength = RetenioTheme.waveformTintStrength
     var glassGradientStrength = RetenioTheme.waveformGradientStrength
-    @Environment(\.callVisualState) private var visualState
+    @Environment(\.callVisualState) private var presentation
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var separation = 0.0
@@ -19,7 +18,6 @@ struct CallDots: View {
     @State private var voiceLevel = Envelope(initialValue: 0, attack: 0.035, release: 0.11)
     @State private var brightness = Envelope(initialValue: 1, attack: 0.07, release: 0.18)
 
-    private var presentation: CallVisualState { visualState ?? CallVisualState(active: active, connected: true) }
     private var still: Bool { reduceMotion || motionDisabled }
 
     var body: some View {
@@ -239,7 +237,7 @@ struct CallShape: View, Animatable {
 }
 
 #Preview("Quiet Call") {
-    CallDots(active: true, tint: RetenioTheme.accent, isQuiet: true)
+    CallDots(tint: RetenioTheme.accent, isQuiet: true)
         .frame(width: 240, height: 140)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { CallBackground() }

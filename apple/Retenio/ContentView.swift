@@ -63,7 +63,7 @@ struct ContentView: View {
                             .foregroundStyle(.white.opacity(0.85))
                             .multilineTextAlignment(.center)
                             .id(workStatus)
-                            .transition(WorkStatusTransition())
+                            .transition(TextRevealTransition())
                     }
                 }
                 .frame(width: max(0, width - 32), height: statusHeight)
@@ -168,7 +168,7 @@ struct ContentView: View {
     }
 }
 
-private struct WorkStatusTransition: Transition {
+struct TextRevealTransition: Transition {
     func body(content: Content, phase: TransitionPhase) -> some View {
         content
             .mask(alignment: .leading) {

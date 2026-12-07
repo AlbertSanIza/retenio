@@ -10,7 +10,7 @@ final class LiveCall {
     enum Phase { case idle, connecting, connected, ending }
 
     private(set) var phase: Phase = .idle
-    private(set) var activity = CallCaptions()
+    private(set) var captions = CallCaptions()
     private(set) var workStatus: CallWork.Status?
     private(set) var isMuted = false
     private(set) var isSpeaker = false
@@ -44,9 +44,7 @@ final class LiveCall {
 
     #if targetEnvironment(simulator)
         @ObservationIgnored private var simulatorAudioActive = false
-    #endif
 
-    #if targetEnvironment(simulator)
         private func activateSimulatorAudio() throws {
             // CallKit cannot start calls in Simulator.
             try Self.configureAudio()
@@ -75,7 +73,7 @@ final class LiveCall {
         guard phase == .idle else { return }
         phase = .connecting
         errorMessage = nil
-        activity = CallCaptions()
+        captions = CallCaptions()
         prefersSpeaker = AppSettings.shared.startsCallsOnSpeaker
         let connection = VoiceSession()
         session = connection
@@ -107,7 +105,7 @@ final class LiveCall {
     }
 
     func end() {
-        guard phase == .connecting || phase == .connected else { return }
+        guard isPresentingCall else { return }
         let wasConnected = phase == .connected
         phase = .ending
         startup?.cancel()
@@ -224,7 +222,7 @@ final class LiveCall {
         case "error":
             fail("GPT Live reported a voice session error.")
         case "session.input_transcript.delta", "session.output_transcript.delta":
-            if isPresentingCall { activity.receive(event) }
+            if isPresentingCall { captions.receive(event) }
         case "session.paused", "session.resumed", "session.delegation.created", "response.event":
             guard phase == .connected else { return }
             work.receive(event)
@@ -304,22 +302,35 @@ final class LiveCall {
 }
 
 struct CallCaptions {
-    private(set) var userCaption = ""
-    private(set) var assistantCaption = ""
-    private var userEnd: Double?
-    private var assistantEnd: Double?
+    struct Caption {
+        private(set) var text = ""
+        private(set) var turn = 0
+        private(set) var expiresAt: ContinuousClock.Instant?
+        private let limit: Int
+        private var lastEnd: Double?
+
+        init(limit: Int) { self.limit = limit }
+
+        mutating func append(_ delta: String, start: Double?, end: Double?) {
+            if (start ?? 0) - (lastEnd ?? 0) > 1600 {
+                text = ""
+                turn += 1
+            }
+            text = String((text + delta).suffix(limit))
+            lastEnd = end ?? lastEnd
+            expiresAt = .now + .seconds(5)
+        }
+    }
+
+    private(set) var user = Caption(limit: 320)
+    private(set) var assistant = Caption(limit: 420)
 
     mutating func receive(_ event: VoiceSession.Event) {
-        guard let delta = event.delta else { return }
-        let user = event.type == "session.input_transcript.delta"
-        let end = user ? userEnd : assistantEnd
-        let startsUtterance = (event.start_ms ?? 0) - (end ?? 0) > 1600
-        if user {
-            userCaption = String(((startsUtterance ? "" : userCaption) + delta).suffix(320))
-            userEnd = event.end_ms ?? userEnd
+        guard let delta = event.delta, !delta.isEmpty else { return }
+        if event.type == "session.input_transcript.delta" {
+            user.append(delta, start: event.start_ms, end: event.end_ms)
         } else {
-            assistantCaption = String(((startsUtterance ? "" : assistantCaption) + delta).suffix(420))
-            assistantEnd = event.end_ms ?? assistantEnd
+            assistant.append(delta, start: event.start_ms, end: event.end_ms)
         }
     }
 }
