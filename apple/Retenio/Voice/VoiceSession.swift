@@ -26,6 +26,8 @@ final class VoiceSession: NSObject, VoiceConnection {
     private var events: RTCDataChannel?
     private var microphone: RTCAudioTrack?
     private var receivedAudio: [String: (energy: Double, duration: Double)] = [:]
+    private var companionCall: (backend: Backend, deviceToken: String, ticket: String)?
+    private var companionStartup: Task<Void, Never>?
     var onEvent: ((Event) -> Void)?
     var onDisconnect: (() -> Void)?
 
@@ -107,9 +109,15 @@ final class VoiceSession: NSObject, VoiceConnection {
         guard let sdp = peer.localDescription?.sdp else {
             throw VoiceError.connection("The WebRTC offer is missing.")
         }
-        let answer = try await backend.answer(for: sdp, voice: voice)
+        let deviceToken = CompanionDevice.id
+        let answer = try await backend.answer(for: sdp, voice: voice, deviceToken: deviceToken)
         try Task.checkCancellation()
-        try await peer.setRemoteDescription(RTCSessionDescription(type: .answer, sdp: answer))
+        try await peer.setRemoteDescription(RTCSessionDescription(type: .answer, sdp: answer.sdp))
+        try Task.checkCancellation()
+        if let deviceToken, let ticket = answer.companionTicket {
+            companionCall = (backend, deviceToken, ticket)
+            companionStartup = Task { await backend.markCompanionCall(ticket, deviceToken: deviceToken, ended: false) }
+        }
     }
 
     func setMuted(_ muted: Bool) {
@@ -147,6 +155,12 @@ final class VoiceSession: NSObject, VoiceConnection {
     }
 
     func disconnect() {
+        companionStartup?.cancel()
+        companionStartup = nil
+        if let call = companionCall {
+            companionCall = nil
+            Task { await call.backend.markCompanionCall(call.ticket, deviceToken: call.deviceToken, ended: true) }
+        }
         onEvent = nil
         onDisconnect = nil
         microphone?.isEnabled = false
@@ -243,18 +257,38 @@ struct Backend {
     #endif
     var load: (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }
 
-    func answer(for sdp: String, voice: ConversationVoice) async throws -> String {
+    struct Answer: Decodable {
+        let sdp: String
+        let companionTicket: String?
+    }
+
+    func answer(for sdp: String, voice: ConversationVoice, deviceToken: String? = nil) async throws -> Answer {
         var request = URLRequest(url: url, timeoutInterval: 20)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(["sdp": sdp, "voice": voice.rawValue])
+        var offer = ["sdp": sdp, "voice": voice.rawValue]
+        offer["deviceToken"] = deviceToken
+        request.httpBody = try JSONEncoder().encode(offer)
         let (data, response) = try await load(request)
-        struct Answer: Decodable { let sdp: String }
         struct Failure: Decodable { let error: String }
         guard let response = response as? HTTPURLResponse, response.statusCode == 201 else {
             let failure = try? JSONDecoder().decode(Failure.self, from: data)
             throw VoiceError.connection(failure?.error ?? "The backend could not start the voice session.")
         }
-        return try JSONDecoder().decode(Answer.self, from: data).sdp
+        return try JSONDecoder().decode(Answer.self, from: data)
+    }
+
+    func markCompanionCall(_ ticket: String, deviceToken: String, ended: Bool) async {
+        struct Call: Encodable {
+            let ticket: String
+            let ended: Bool
+        }
+        let endpoint = url.deletingLastPathComponent().appendingPathComponent("companion")
+        var request = URLRequest(url: endpoint, timeoutInterval: 10)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(deviceToken)", forHTTPHeaderField: "Authorization")
+        request.httpBody = try? JSONEncoder().encode(Call(ticket: ticket, ended: ended))
+        _ = try? await load(request)
     }
 }
