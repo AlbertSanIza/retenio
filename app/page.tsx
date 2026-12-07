@@ -4,7 +4,6 @@ import { randomBytes } from 'node:crypto'
 import { promisify } from 'node:util'
 
 export const instant = false
-
 const randomBytesAsync = promisify(randomBytes)
 
 export default async function HomePage() {
