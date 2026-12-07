@@ -148,17 +148,30 @@ import XCTest
         assertCallError(scenario: "disconnected", message: "The voice connection was lost.")
     }
 
-    func testWebCompanionOpensFromHomeScreen() {
+    func testWebCompanionOpensFromCallControls() {
         let app = launch()
-        let companion = app.buttons["Web companion"]
-        let sheet = app.navigationBars["Web companion"]
+        grantMicrophoneIfNeeded(in: app)
+        let companion = app.buttons["call-companion"]
+        let call = app.buttons["call-toggle"]
+        let settings = app.buttons["call-settings"]
+        let sheet = app.navigationBars["Companion"]
 
         XCTAssertTrue(companion.waitForExistence(timeout: 5))
+        XCTAssertLessThan(companion.frame.midX, call.frame.midX)
+        XCTAssertLessThan(call.frame.midX, settings.frame.midX)
+        XCTAssertEqual(companion.frame.midY, call.frame.midY, accuracy: 2)
         companion.tap()
         XCTAssertTrue(sheet.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Scan QR code"].exists)
-        sheet.buttons["Done"].tap()
+        XCTAssertGreaterThan(sheet.frame.minY, app.frame.minY + app.frame.height * 0.35)
+        XCTAssertTrue(app.staticTexts["QR scanning is unavailable on this device."].waitForExistence(timeout: 5))
+        XCTAssertFalse(sheet.buttons["Done"].exists)
+        swipeDownOnSheet(sheet, in: app)
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+
+        startCall(in: app)
+        XCTAssertFalse(companion.exists)
+        hangUp(in: app)
+        XCTAssertTrue(companion.waitForExistence(timeout: 5))
     }
 
     private func launch(scenario: String = "conversation", resetMicrophone: Bool = false) -> XCUIApplication {
@@ -215,11 +228,15 @@ import XCTest
     }
 
     private func dismissSettings(in app: XCUIApplication) {
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.14))
-        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
-        start.press(forDuration: 0.05, thenDragTo: end)
+        swipeDownOnSheet(app.navigationBars["Settings"], in: app)
         XCTAssertTrue(app.buttons["voice-options"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["call-settings"].exists)
+    }
+
+    private func swipeDownOnSheet(_ navigationBar: XCUIElement, in app: XCUIApplication) {
+        let start = navigationBar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
+        start.press(forDuration: 0.05, thenDragTo: end)
     }
 
     private func startCall(in app: XCUIApplication) {

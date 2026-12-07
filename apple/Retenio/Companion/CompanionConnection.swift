@@ -1,10 +1,17 @@
+import Combine
 import ConvexMobile
 import Foundation
+import OSLog
 import Observation
 import Security
 
 enum CompanionDevice {
     static let id: String? = {
+        #if DEBUG && targetEnvironment(simulator)
+            if ProcessInfo.processInfo.environment["RETENIO_TEST_DEFAULTS_SUITE"] != nil {
+                return nil
+            }
+        #endif
         let identity: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: "com.albertsaniza.retenio.companion",
@@ -33,23 +40,28 @@ final class CompanionConnection {
     private static let convex = ConvexClient(
         deploymentUrl: Bundle.main.object(forInfoDictionaryKey: "ConvexDeploymentURL") as! String
     )
+    private static let logger = Logger(subsystem: "com.albertsaniza.retenio", category: "CompanionConnection")
 
-    private(set) var isPaired = false
+    private(set) var screenID: String?
     private(set) var isUpdating = false
     private(set) var errorMessage: String?
-    private var connectionChange = 0
+
+    func watchScreen() async {
+        guard let deviceId = CompanionDevice.id else { return }
+        do {
+            let pairs = Self.convex.subscribe(to: "get:pair", with: ["deviceId": deviceId], yielding: Pair?.self)
+            for try await pair in pairs.values {
+                screenID = pair?.screenId
+            }
+        } catch {
+            Self.logger.error("Could not observe the companion screen: \(error.localizedDescription)")
+        }
+    }
 
     func syncTheme(_ theme: AppTheme) async {
-        #if DEBUG && targetEnvironment(simulator)
-            if ProcessInfo.processInfo.environment["RETENIO_TEST_DEFAULTS_SUITE"] != nil { return }
-        #endif
         guard let deviceId = CompanionDevice.id else { return }
-        let change = connectionChange
         do {
-            let paired: Bool = try await Self.convex.mutation("update:theme", with: ["deviceId": deviceId, "theme": theme.title])
-            if !Task.isCancelled, change == connectionChange, !isUpdating {
-                isPaired = paired
-            }
+            try await Self.convex.mutation("update:theme", with: ["deviceId": deviceId, "theme": theme.title])
         } catch {
             // The next theme change or foreground session will sync again.
         }
@@ -59,23 +71,21 @@ final class CompanionConnection {
         await changeConnection(
             "session:pair",
             with: ["screenId": screenId, "theme": theme.title],
-            paired: true,
         )
     }
 
     func disconnect() async {
-        _ = await changeConnection("session:unpair", paired: false)
+        _ = await changeConnection("session:unpair")
     }
 
     func clearError() { errorMessage = nil }
 
-    private func changeConnection(_ mutation: String, with arguments: [String: String] = [:], paired: Bool) async -> Bool {
+    private func changeConnection(_ mutation: String, with arguments: [String: String] = [:]) async -> Bool {
         guard !isUpdating else { return false }
         guard let deviceId = CompanionDevice.id else {
             errorMessage = "The web companion is unavailable. Try again."
             return false
         }
-        connectionChange += 1
         isUpdating = true
         errorMessage = nil
         defer { isUpdating = false }
@@ -83,7 +93,6 @@ final class CompanionConnection {
             var args = arguments
             args["deviceId"] = deviceId
             try await Self.convex.mutation(mutation, with: args)
-            isPaired = paired
             return true
         } catch {
             errorMessage = error.localizedDescription
@@ -91,4 +100,7 @@ final class CompanionConnection {
         }
     }
 
+    private nonisolated struct Pair: Decodable {
+        let screenId: String
+    }
 }

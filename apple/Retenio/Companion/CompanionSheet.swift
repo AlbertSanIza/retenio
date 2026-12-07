@@ -7,97 +7,103 @@ struct CompanionSheet: View {
     let companion: CompanionConnection
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    @State private var scansCode = false
-    @State private var screenId: String?
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var cameraReady = false
     @State private var cameraError: String?
 
     var body: some View {
+        let shouldPrepareCamera = scenePhase == .active && companion.screenID == nil
         NavigationStack {
-            Form {
-                Section {
-                    if let screenId {
-                        Button("Connect this screen") {
-                            Task {
-                                if await companion.pair(screenId, theme: AppSettings.shared.theme) {
-                                    self.screenId = nil
-                                }
-                            }
-                        }
-                    }
-                    Button("Scan QR code", systemImage: "qrcode.viewfinder", action: scan)
-                } footer: {
-                    if screenId == nil {
-                        Text("Open the Retenio website on the screen you want to connect.")
-                    } else {
-                        Text("Your Retenio theme will appear on this screen. Connecting it replaces the previous screen.")
-                    }
-                }
-                if companion.isPaired {
-                    Section {
-                        Button("Disconnect screen", role: .destructive) { Task { await companion.disconnect() } }
-                    } header: {
-                        Text("Screen paired")
-                    }
-                }
-                if let message = cameraError ?? companion.errorMessage {
-                    Section {
+            Group {
+                if let screenID = companion.screenID {
+                    connection(screenID: screenID)
+                } else if let message = cameraError ?? companion.errorMessage {
+                    ContentUnavailableView {
+                        Label("Companion", systemImage: "qrcode.viewfinder")
+                    } description: {
                         Text(message)
+                    } actions: {
                         if AVCaptureDevice.authorizationStatus(for: .video) == .denied,
                             let url = URL(string: UIApplication.openSettingsURLString)
                         {
                             Button("Open Settings") { openURL(url) }
+                        } else if cameraReady {
+                            Button("Try Again") {
+                                cameraError = nil
+                                companion.clearError()
+                            }
                         }
                     }
-                }
-            }
-            .disabled(companion.isUpdating)
-            .navigationTitle("Web companion")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
-            .sheet(isPresented: $scansCode) {
-                NavigationStack {
-                    CompanionScanner { id in
-                        screenId = id
-                        scansCode = false
+                } else if companion.isUpdating {
+                    ProgressView()
+                } else if cameraReady {
+                    CompanionScanner { screenID in
+                        Task {
+                            if await companion.pair(screenID, theme: AppSettings.shared.theme) {
+                                dismiss()
+                            }
+                        }
                     } onFailure: {
-                        scansCode = false
-                        cameraError = "The QR scanner couldn't start. Try again."
+                        cameraError = "The QR scanner couldn’t start. Try again."
                     }
-                    .ignoresSafeArea(edges: .bottom)
-                    .navigationTitle("Scan Retenio QR code")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) { Button("Cancel") { scansCode = false } }
-                    }
+                    .aspectRatio(1, contentMode: .fit)
+                    .clipShape(.rect(cornerRadius: 24))
+                    .padding(24)
+                } else {
+                    Color.clear
                 }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .navigationTitle("Companion")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .retenioSheet(.fraction(0.55))
+        .onAppear { companion.clearError() }
+        .task(id: shouldPrepareCamera) {
+            if shouldPrepareCamera {
+                await prepareCamera()
             }
         }
-        .onAppear { companion.clearError() }
-        .task { await companion.syncTheme(AppSettings.shared.theme) }
     }
 
-    private func scan() {
-        cameraError = nil
-        companion.clearError()
-        Task {
-            guard DataScannerViewController.isSupported else {
-                cameraError = "QR scanning is unavailable on this device."
-                return
+    private func connection(screenID: String) -> some View {
+        Form {
+            Section("Connection") {
+                Label("Connected", systemImage: "checkmark.circle")
+                LabeledContent("ID") {
+                    Text(screenID.suffix(8)).monospaced()
+                }
+                Button("Disconnect", role: .destructive) {
+                    Task { await companion.disconnect() }
+                }
+                .disabled(companion.isUpdating)
+                if let message = companion.errorMessage {
+                    Text(message).foregroundStyle(.secondary)
+                }
             }
-            guard await AVCaptureDevice.requestAccess(for: .video) else {
-                cameraError = "Allow camera access to scan the pairing code."
-                return
-            }
-            guard DataScannerViewController.isAvailable else {
-                cameraError = "The camera is unavailable. Try again."
-                return
-            }
-            scansCode = true
+            .listRowBackground(Rectangle().fill(.fill.quaternary))
         }
+        .scrollContentBackground(.hidden)
+    }
+
+    private func prepareCamera() async {
+        cameraError = nil
+        cameraReady = false
+        guard DataScannerViewController.isSupported else {
+            cameraError = "QR scanning is unavailable on this device."
+            return
+        }
+        let granted = await AVCaptureDevice.requestAccess(for: .video)
+        guard !Task.isCancelled else { return }
+        guard granted else {
+            cameraError = "Allow camera access to scan the pairing code."
+            return
+        }
+        guard DataScannerViewController.isAvailable else {
+            cameraError = "The camera is unavailable."
+            return
+        }
+        cameraReady = true
     }
 }
 
@@ -149,13 +155,12 @@ private struct CompanionScanner: UIViewControllerRepresentable {
 
         func dataScanner(_ scanner: DataScannerViewController, didAdd items: [RecognizedItem], allItems: [RecognizedItem]) {
             guard scanner.isScanning else { return }
-            let prefix = "retenio:companion:"
             for case .barcode(let barcode) in items {
-                guard let code = barcode.payloadStringValue, code.hasPrefix(prefix) else { continue }
-                let screenID = code.dropFirst(prefix.count)
-                guard !screenID.isEmpty else { continue }
+                guard let code = barcode.payloadStringValue,
+                    let match = code.wholeMatch(of: #/retenio:companion:([0-9a-f]{64})/#)
+                else { continue }
                 scanner.stopScanning()
-                onScreenID(String(screenID))
+                onScreenID(String(match.1))
                 return
             }
         }
