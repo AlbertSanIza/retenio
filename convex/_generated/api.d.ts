@@ -8,6 +8,10 @@
  * @module
  */
 
+import type * as companion from "../companion.js";
+import type * as companionAccess from "../companionAccess.js";
+import type * as companionTypes from "../companionTypes.js";
+import type * as presence from "../presence.js";
 import type * as tasks from "../tasks.js";
 
 import type {
@@ -17,6 +21,10 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  companion: typeof companion;
+  companionAccess: typeof companionAccess;
+  companionTypes: typeof companionTypes;
+  presence: typeof presence;
   tasks: typeof tasks;
 }>;
 
@@ -46,4 +54,6 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  presence: import("@convex-dev/presence/_generated/component.js").ComponentApi<"presence">;
+};
