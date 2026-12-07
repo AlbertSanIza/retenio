@@ -195,21 +195,9 @@ extension VoiceSession: RTCPeerConnectionDelegate, RTCDataChannelDelegate {
     nonisolated func dataChannel(_ dataChannel: RTCDataChannel, didReceiveMessageWith buffer: RTCDataBuffer) {
         guard let event = try? JSONDecoder().decode(Event.self, from: buffer.data) else { return }
         if event.type == "error" {
-            if event.error?.client_event_id?.hasPrefix("quiet-delegation-") == true {
-                Self.logger.error("GPT Live could not suppress the delegation acknowledgment")
-                return
-            }
             Self.logger.error("GPT Live reported a session error")
         }
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            if event.type == "session.delegation.created", event.delegation?.target == "responses" {
-                // Cancel automatic filler while allowing the Live model to acknowledge lookups on its own.
-                let quiet = #"{"type":"session.thinking.append","event_id":"quiet-delegation-\#(UUID())","delegation_id":null,"content":""}"#
-                if !send(Data(quiet.utf8)) { Self.logger.error("Could not suppress the delegation acknowledgment") }
-            }
-            onEvent?(event)
-        }
+        Task { @MainActor [weak self] in self?.onEvent?(event) }
     }
 
     nonisolated func dataChannelDidChangeState(_ dataChannel: RTCDataChannel) {
