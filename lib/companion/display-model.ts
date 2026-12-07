@@ -19,7 +19,9 @@ async function respond(apiKey: string, body: Record<string, unknown>, signal: Ab
         body: JSON.stringify({ ...body, store: false }),
         signal
     })
-    if (!response.ok) throw new Error(`Responses request failed with status ${response.status}`)
+    if (!response.ok) {
+        throw new Error(`Responses request failed with status ${response.status}`)
+    }
     return output.parse(await response.json()).output
 }
 
@@ -54,7 +56,9 @@ export async function projectDisplay(
     for (const item of items) {
         const parsed = message.safeParse(item)
         const text = parsed.data?.content.find((part) => part.type === 'output_text')?.text
-        if (text) return actions.parse(JSON.parse(text))
+        if (text) {
+            return actions.parse(JSON.parse(text))
+        }
     }
 }
 
@@ -68,7 +72,9 @@ const searchResult = z.object({
 const search = z.object({ type: z.literal('web_search_call'), status: z.literal('completed'), results: z.array(z.unknown()) })
 
 function publicImageUrl(value: string) {
-    if (value.length > 2048) return
+    if (value.length > 2048) {
+        return
+    }
     try {
         const url = new URL(value)
         const host = url.hostname
@@ -80,8 +86,9 @@ function publicImageUrl(value: string) {
             host.includes('.') &&
             !/^[\d.]+$/.test(host) &&
             !/\.(local|localhost|internal)$/.test(host)
-        )
+        ) {
             return url.href
+        }
     } catch {
         return
     }
@@ -92,17 +99,25 @@ export function readVisualReferences(items: unknown[], title: string): VisualRef
     const seen = new Set<string>()
     for (const item of items) {
         const results = search.safeParse(item)
-        if (!results.success) continue
+        if (!results.success) {
+            continue
+        }
         for (const result of results.data.results) {
             const parsed = searchResult.safeParse(result)
-            if (!parsed.success) continue
+            if (!parsed.success) {
+                continue
+            }
             const image = parsed.data
             const url = publicImageUrl(image.image_url) ?? (image.thumbnail_url ? publicImageUrl(image.thumbnail_url) : undefined)
             const source = publicImageUrl(image.source_website_url)
-            if (!url || !source || seen.has(url)) continue
+            if (!url || !source || seen.has(url)) {
+                continue
+            }
             seen.add(url)
             images.push({ url, source, caption: image.caption?.trim().slice(0, 280) || title })
-            if (images.length === 3) return images
+            if (images.length === 3) {
+                return images
+            }
         }
     }
     return images
@@ -129,7 +144,9 @@ async function searchForVisuals(apiKey: string, title: string, query: string, si
 
 export async function findVisualReferences(apiKey: string, title: string, signal: AbortSignal) {
     const images = await searchForVisuals(apiKey, title, title, AbortSignal.any([signal, AbortSignal.timeout(10_000)])).catch(() => [])
-    if (images.length || signal.aborted) return images
+    if (images.length || signal.aborted) {
+        return images
+    }
     return searchForVisuals(apiKey, title, `Find a relevant image for this topic: ${title}`, AbortSignal.any([signal, AbortSignal.timeout(8_000)])).catch(
         () => []
     )

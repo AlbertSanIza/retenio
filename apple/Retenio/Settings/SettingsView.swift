@@ -57,12 +57,7 @@ struct SettingsView: View {
             .preferredColorScheme(.dark)
             .tint(settings.theme.accent)
         }
-        .presentationDetents([.fraction(0.9)])
-        .presentationBackground {
-            Color.clear.glassEffect(.regular, in: .containerRelative)
-        }
-        .presentationDragIndicator(.visible)
-        .background { SettingsSheetGlass() }
+        .retenioSheet()
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { voicePreview.stop() }
         }
@@ -116,7 +111,18 @@ struct SettingsView: View {
     }
 }
 
-private struct SettingsSheetGlass: UIViewControllerRepresentable {
+extension View {
+    func retenioSheet(_ detent: PresentationDetent = .fraction(0.9)) -> some View {
+        presentationDetents([detent])
+            .presentationBackground {
+                Color.clear.glassEffect(.regular, in: .containerRelative)
+            }
+            .presentationDragIndicator(.visible)
+            .background { RetenioSheetGlass() }
+    }
+}
+
+private struct RetenioSheetGlass: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> Controller { Controller() }
 
     func updateUIViewController(_ controller: Controller, context: Context) {}

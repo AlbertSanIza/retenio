@@ -28,10 +28,14 @@ function wasSpoken(text: string, turn: Caption) {
 }
 
 export function applyDisplayAction(current: Presentation | undefined, action: DisplayAction, turns: Caption[]): Presentation | undefined {
-    if (action.kind === 'none') return
+    if (action.kind === 'none') {
+        return
+    }
     const requester = action.kind === 'images' || action.kind === 'clear'
     const turn = turns.find(({ start, speaker }) => start === action.turn && speaker === (requester ? 'user' : 'retenio'))
-    if (!turn || turn.end <= (current?.through ?? -1)) return
+    if (!turn || turn.end <= (current?.through ?? -1)) {
+        return
+    }
     const text = action.text.trim()
     const through = turn.end
     const previous = current?.card
@@ -41,25 +45,39 @@ export function applyDisplayAction(current: Presentation | undefined, action: Di
         case 'clear':
             return { through, card: null }
         case 'images':
-            if (!text || text.length > 160) return
-            if (previous?.kind === 'images' && previous.images?.length !== 0 && normalized(previous.title) === normalized(text)) return
+            if (!text || text.length > 160) {
+                return
+            }
+            if (previous?.kind === 'images' && previous.images?.length !== 0 && normalized(previous.title) === normalized(text)) {
+                return
+            }
             return { through, card: { kind: 'images', title: text } }
         case 'quiz':
-            if (text.length > 400 || !text.normalize('NFKC').endsWith('?') || !turn.text.normalize('NFKC').includes('?') || !wasSpoken(text, turn)) return
+            if (text.length > 400 || !text.normalize('NFKC').endsWith('?') || !turn.text.normalize('NFKC').includes('?') || !wasSpoken(text, turn)) {
+                return
+            }
             if (previous?.kind === 'quiz' && normalized(previous.question) === normalized(text)) {
-                if (choices.length <= previous.choices.length) return
+                if (choices.length <= previous.choices.length) {
+                    return
+                }
                 return { through, card: { ...previous, choices, questionEnd: through } }
             }
             return { through, card: { kind: 'quiz', question: text, choices, questionEnd: through } }
         case 'hint':
         case 'answer': {
-            if (previous?.kind !== 'quiz' || previous.answer || text.length > 520 || !wasSpoken(text, turn)) return
+            if (previous?.kind !== 'quiz' || previous.answer || text.length > 520 || !wasSpoken(text, turn)) {
+                return
+            }
             const reply = turns.findLast((entry) => entry.speaker === 'user' && entry.end >= previous.questionEnd && entry.start < turn.start)
-            if (!reply) return
+            if (!reply) {
+                return
+            }
             return { through, card: { ...previous, [action.kind]: text } }
         }
         case 'options':
-            if (choices.length < 2 || text.length > 100) return
+            if (choices.length < 2 || text.length > 100) {
+                return
+            }
             return { through, card: { kind: 'options', title: text, choices } }
     }
 }

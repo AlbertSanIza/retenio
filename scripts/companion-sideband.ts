@@ -18,10 +18,14 @@ type LiveEvent = {
 }
 
 function readEvent(data: unknown): LiveEvent | undefined {
-    if (typeof data !== 'string') return
+    if (typeof data !== 'string') {
+        return
+    }
     try {
         const event = JSON.parse(data)
-        if (event && typeof event === 'object') return event
+        if (event && typeof event === 'object') {
+            return event
+        }
     } catch {
         return
     }
@@ -42,8 +46,9 @@ function readCaption(event: LiveEvent): Fragment | undefined {
         !Number.isFinite(end) ||
         start < 0 ||
         end < start
-    )
+    ) {
         return
+    }
     return { id, caption: { speaker, start, end, text: text.slice(0, 256) } }
 }
 
@@ -94,12 +99,18 @@ class Sideband {
         const socket = new SidebandSocket(url, { headers: { Authorization: `Bearer ${this.apiKey}` } })
         this.socket = socket
         socket.addEventListener('open', () => {
-            if (this.running) this.status = 'live'
+            if (this.running) {
+                this.status = 'live'
+            }
         })
         socket.addEventListener('message', ({ data }) => {
-            if (!this.running || this.ended) return
+            if (!this.running || this.ended) {
+                return
+            }
             const event = readEvent(data)
-            if (!event) return
+            if (!event) {
+                return
+            }
             this.reconnectDelay = 500
             if (event.type === 'session.closed') {
                 this.ended = true
@@ -114,11 +125,15 @@ class Sideband {
             }
             if (event.type === 'response.event') {
                 const sources = readSources(event)
-                if (sources.length) this.sources = retainSources(this.sources, sources)
+                if (sources.length) {
+                    this.sources = retainSources(this.sources, sources)
+                }
             }
         })
         socket.addEventListener('close', () => {
-            if (!this.running || this.ended) return
+            if (!this.running || this.ended) {
+                return
+            }
             this.status = 'reconnecting'
             this.reconnect = setTimeout(() => this.connect(), this.reconnectDelay)
             this.reconnectDelay = Math.min(this.reconnectDelay * 2, 15_000)
@@ -128,7 +143,9 @@ class Sideband {
 
     private async flush() {
         const hasUpdates = this.ended || this.status !== this.publishedStatus || this.fragments.length > 0 || this.sources.length > 0 || this.presentation
-        if (!this.running || this.inFlight || !hasUpdates) return
+        if (!this.running || this.inFlight || !hasUpdates) {
+            return
+        }
         const fragments = this.fragments.splice(0, 64)
         const sources = this.sources.splice(0)
         const presentation = this.presentation
@@ -147,7 +164,9 @@ class Sideband {
                 ended
             })
             this.publishedStatus = status
-            if (ended) this.stop()
+            if (ended) {
+                this.stop()
+            }
         } catch {
             if (this.running) {
                 this.fragments = [...fragments, ...this.fragments].slice(-320)
@@ -171,7 +190,7 @@ const unsubscribe = client.onUpdate(
     api.companion.sidebandCalls,
     { secret },
     (calls) => {
-        const desired = new Map(calls.map((call) => [`${call.sessionId}:${call.screenId}`, call]))
+        const desired = new Map(calls.map((call) => [`${call.sessionId}:${call.pairId}`, call]))
         for (const [key, feed] of feeds) {
             if (!desired.has(key)) {
                 feed.stop()
@@ -179,7 +198,9 @@ const unsubscribe = client.onUpdate(
             }
         }
         for (const [key, call] of desired) {
-            if (!feeds.has(key)) feeds.set(key, new Sideband(client, secret, apiKey, call))
+            if (!feeds.has(key)) {
+                feeds.set(key, new Sideband(client, secret, apiKey, call))
+            }
         }
     },
     () => {
@@ -189,7 +210,9 @@ const unsubscribe = client.onUpdate(
 
 async function stop() {
     unsubscribe()
-    for (const feed of feeds.values()) feed.stop()
+    for (const feed of feeds.values()) {
+        feed.stop()
+    }
     await client.close()
 }
 

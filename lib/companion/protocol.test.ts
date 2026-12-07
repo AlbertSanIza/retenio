@@ -43,8 +43,11 @@ describe('companion call tickets', () => {
             expect(readCallTicket(secret, device, 'a' + ticket.slice(1))).toBeUndefined()
             expect(readCallTicket(secret, device, expired)).toBeUndefined()
         } finally {
-            if (previous === undefined) delete process.env.RETENIO_COMPANION_SECRET
-            else process.env.RETENIO_COMPANION_SECRET = previous
+            if (previous === undefined) {
+                delete process.env.RETENIO_COMPANION_SECRET
+            } else {
+                process.env.RETENIO_COMPANION_SECRET = previous
+            }
         }
     })
 })

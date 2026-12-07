@@ -97,6 +97,7 @@ struct CallToggleButton: View {
 struct CallControl: View {
     enum Kind: String {
         case audio = "Audio"
+        case companion = "Companion"
         case mute = "Mute"
         case settings = "Settings"
     }
@@ -111,6 +112,7 @@ struct CallControl: View {
     private var symbol: String {
         switch kind {
         case .audio: "speaker.wave.2.fill"
+        case .companion: "qrcode"
         case .mute: selected ? "mic.slash.fill" : "mic.fill"
         case .settings: "gearshape"
         }
@@ -120,7 +122,7 @@ struct CallControl: View {
         switch kind {
         case .audio: selected ? "Speaker" : "Default route"
         case .mute: selected ? "Muted" : "Microphone on"
-        case .settings: ""
+        case .companion, .settings: ""
         }
     }
 

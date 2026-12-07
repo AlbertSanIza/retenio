@@ -5,7 +5,7 @@ test('configures voice hang-up for a standard session offer', async () => {
     const fetch = spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ transport: { sdp: 'answer' } }))
     try {
         const response = await POST(
-            new Request('https://example.test/api', {
+            new Request('https://example.test/api/voice', {
                 method: 'POST',
                 body: JSON.stringify({ sdp: 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111', voice: 'marin' })
             })

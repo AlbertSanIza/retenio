@@ -26,7 +26,7 @@ final class VoiceSession: NSObject, VoiceConnection {
     private var events: RTCDataChannel?
     private var microphone: RTCAudioTrack?
     private var receivedAudio: [String: (energy: Double, duration: Double)] = [:]
-    private var companionCall: (backend: CompanionBackend, ticket: String)?
+    private var companionCall: (backend: Backend, deviceToken: String, ticket: String)?
     private var companionStartup: Task<Void, Never>?
     var onEvent: ((Event) -> Void)?
     var onDisconnect: (() -> Void)?
@@ -109,15 +109,14 @@ final class VoiceSession: NSObject, VoiceConnection {
         guard let sdp = peer.localDescription?.sdp else {
             throw VoiceError.connection("The WebRTC offer is missing.")
         }
-        let deviceToken = CompanionDevice.token
+        let deviceToken = CompanionDevice.id
         let answer = try await backend.answer(for: sdp, voice: voice, deviceToken: deviceToken)
         try Task.checkCancellation()
         try await peer.setRemoteDescription(RTCSessionDescription(type: .answer, sdp: answer.sdp))
         try Task.checkCancellation()
         if let deviceToken, let ticket = answer.companionTicket {
-            let backend = CompanionBackend(deviceToken: deviceToken)
-            companionCall = (backend, ticket)
-            companionStartup = Task { await backend.markCall(ticket, ended: false) }
+            companionCall = (backend, deviceToken, ticket)
+            companionStartup = Task { await backend.markCompanionCall(ticket, deviceToken: deviceToken, ended: false) }
         }
     }
 
@@ -160,7 +159,7 @@ final class VoiceSession: NSObject, VoiceConnection {
         companionStartup = nil
         if let call = companionCall {
             companionCall = nil
-            Task { await call.backend.markCall(call.ticket, ended: true) }
+            Task { await call.backend.markCompanionCall(call.ticket, deviceToken: call.deviceToken, ended: true) }
         }
         onEvent = nil
         onDisconnect = nil
@@ -251,6 +250,11 @@ enum VoiceError: LocalizedError {
 }
 
 struct Backend {
+    #if targetEnvironment(simulator)
+        private let url = URL(string: "http://localhost:3000/api/voice")!
+    #else
+        private let url = URL(string: "https://www.retenio.app/api/voice")!
+    #endif
     var load: (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }
 
     struct Answer: Decodable {
@@ -259,7 +263,7 @@ struct Backend {
     }
 
     func answer(for sdp: String, voice: ConversationVoice, deviceToken: String? = nil) async throws -> Answer {
-        var request = URLRequest(url: RetenioBackend.apiURL, timeoutInterval: 20)
+        var request = URLRequest(url: url, timeoutInterval: 20)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         var offer = ["sdp": sdp, "voice": voice.rawValue]
@@ -272,5 +276,19 @@ struct Backend {
             throw VoiceError.connection(failure?.error ?? "The backend could not start the voice session.")
         }
         return try JSONDecoder().decode(Answer.self, from: data)
+    }
+
+    func markCompanionCall(_ ticket: String, deviceToken: String, ended: Bool) async {
+        struct Call: Encodable {
+            let ticket: String
+            let ended: Bool
+        }
+        let endpoint = url.deletingLastPathComponent().appendingPathComponent("companion")
+        var request = URLRequest(url: endpoint, timeoutInterval: 10)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(deviceToken)", forHTTPHeaderField: "Authorization")
+        request.httpBody = try? JSONEncoder().encode(Call(ticket: ticket, ended: ended))
+        _ = try? await load(request)
     }
 }

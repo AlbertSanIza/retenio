@@ -1,17 +1,17 @@
+import Combine
+import ConvexMobile
 import Foundation
+import OSLog
 import Observation
 import Security
 
-enum RetenioBackend {
-    #if targetEnvironment(simulator)
-        static let apiURL = URL(string: "http://localhost:3000/api")!
-    #else
-        static let apiURL = URL(string: "https://www.retenio.app/api")!
-    #endif
-}
-
 enum CompanionDevice {
-    static let token: String? = {
+    static let id: String? = {
+        #if DEBUG && targetEnvironment(simulator)
+            if ProcessInfo.processInfo.environment["RETENIO_TEST_DEFAULTS_SUITE"] != nil {
+                return nil
+            }
+        #endif
         let identity: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: "com.albertsaniza.retenio.companion",
@@ -27,113 +27,80 @@ enum CompanionDevice {
         guard status == errSecItemNotFound else { return nil }
         var bytes = [UInt8](repeating: 0, count: 32)
         guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { return nil }
-        let token = bytes.map { String(format: "%02x", $0) }.joined()
+        let id = bytes.map { String(format: "%02x", $0) }.joined()
         var item = identity
-        item[kSecValueData as String] = Data(token.utf8)
+        item[kSecValueData as String] = Data(id.utf8)
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess ? token : nil
+        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess ? id : nil
     }()
-}
-
-struct CompanionBackend {
-    let deviceToken: String
-
-    struct Reply: Decodable {
-        let paired: Bool
-    }
-
-    struct Failure: LocalizedError {
-        let message: String
-        var errorDescription: String? { message }
-    }
-
-    func send(_ message: [String: any Sendable]) async throws -> Data {
-        let url = RetenioBackend.apiURL.appending(path: "companion")
-        var request = URLRequest(url: url, timeoutInterval: 8)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("Bearer \(deviceToken)", forHTTPHeaderField: "Authorization")
-        request.httpBody = try JSONSerialization.data(withJSONObject: message)
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else {
-            struct ErrorReply: Decodable { let error: String }
-            let reply = try? JSONDecoder().decode(ErrorReply.self, from: data)
-            throw Failure(message: reply?.error ?? "The web companion is unavailable. Try again.")
-        }
-        return data
-    }
-
-    func markCall(_ ticket: String, ended: Bool) async {
-        for attempt in 0..<3 {
-            do {
-                _ = try await send(["type": "call", "ticket": ticket, "ended": ended])
-                return
-            } catch {
-                guard !Task.isCancelled, attempt < 2 else { return }
-                try? await Task.sleep(for: .milliseconds(500 * (attempt + 1)))
-            }
-        }
-    }
 }
 
 @Observable
 final class CompanionConnection {
-    private(set) var isPaired = false
+    private static let convex = ConvexClient(
+        deploymentUrl: Bundle.main.object(forInfoDictionaryKey: "ConvexDeploymentURL") as! String
+    )
+    private static let logger = Logger(subsystem: "com.albertsaniza.retenio", category: "CompanionConnection")
+
+    private(set) var screenID: String?
     private(set) var isUpdating = false
     private(set) var errorMessage: String?
-    private var connectionChange = 0
 
-    private var backend: CompanionBackend? {
-        CompanionDevice.token.map { CompanionBackend(deviceToken: $0) }
+    func watchScreen() async {
+        guard let deviceId = CompanionDevice.id else { return }
+        do {
+            let pairs = Self.convex.subscribe(to: "get:pair", with: ["deviceId": deviceId], yielding: Pair?.self)
+            for try await pair in pairs.values {
+                screenID = pair?.screenId
+            }
+        } catch {
+            Self.logger.error("Could not observe the companion screen: \(error.localizedDescription)")
+        }
     }
 
     func syncTheme(_ theme: AppTheme) async {
-        #if DEBUG && targetEnvironment(simulator)
-            if ProcessInfo.processInfo.environment["RETENIO_TEST_DEFAULTS_SUITE"] != nil { return }
-        #endif
-        guard let backend else { return }
-        let change = connectionChange
+        guard let deviceId = CompanionDevice.id else { return }
         do {
-            let data = try await backend.send(["type": "theme", "theme": theme.rawValue])
-            let reply = try JSONDecoder().decode(CompanionBackend.Reply.self, from: data)
-            if !Task.isCancelled, change == connectionChange, !isUpdating {
-                isPaired = reply.paired
-            }
+            try await Self.convex.mutation("update:theme", with: ["deviceId": deviceId, "theme": theme.title])
         } catch {
             // The next theme change or foreground session will sync again.
         }
     }
 
-    func pair(_ token: String, theme: AppTheme) async -> Bool {
+    func pair(_ screenId: String, theme: AppTheme) async -> Bool {
         await changeConnection(
-            ["type": "pair", "pairingToken": token, "theme": theme.rawValue],
-            paired: true,
+            "session:pair",
+            with: ["screenId": screenId, "theme": theme.title],
         )
     }
 
     func disconnect() async {
-        _ = await changeConnection(["type": "disconnect"], paired: false)
+        _ = await changeConnection("session:unpair")
     }
 
     func clearError() { errorMessage = nil }
 
-    private func changeConnection(_ message: [String: any Sendable], paired: Bool) async -> Bool {
+    private func changeConnection(_ mutation: String, with arguments: [String: String] = [:]) async -> Bool {
         guard !isUpdating else { return false }
-        guard let backend else {
+        guard let deviceId = CompanionDevice.id else {
             errorMessage = "The web companion is unavailable. Try again."
             return false
         }
-        connectionChange += 1
         isUpdating = true
         errorMessage = nil
         defer { isUpdating = false }
         do {
-            _ = try await backend.send(message)
-            isPaired = paired
+            var args = arguments
+            args["deviceId"] = deviceId
+            try await Self.convex.mutation(mutation, with: args)
             return true
         } catch {
             errorMessage = error.localizedDescription
             return false
         }
+    }
+
+    private nonisolated struct Pair: Decodable {
+        let screenId: String
     }
 }

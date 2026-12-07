@@ -25,6 +25,8 @@ struct ContentView: View {
         let isConnected = call.phase == .connected
         let isPresentingCall = call.isPresentingCall
         let workStatus = isConnected ? call.workStatus : nil
+        let activeTheme = scenePhase == .active ? AppSettings.shared.theme : nil
+        let showsIdleControls = !isPresentingCall && permissionTitle == nil
         CallCanvas { geometry in
             let width = geometry.size.width
             let height = geometry.size.height
@@ -92,23 +94,22 @@ struct ContentView: View {
                     .accessibilityHidden(!isConnected)
                 CallControlGroup(showOrigin: permissionTitle == nil, connected: isConnected) { namespace in
                     HStack {
-                        CallControl(
-                            kind: .audio,
-                            selected: call.isSpeaker, visible: isConnected, namespace: namespace,
-                        ) { call.toggleSpeaker() }
+                        ZStack {
+                            CallControl(kind: .companion, visible: showsIdleControls, namespace: namespace) { showsCompanion = true }
+                            CallControl(kind: .audio, selected: call.isSpeaker, visible: isConnected, namespace: namespace) {
+                                call.toggleSpeaker()
+                            }
+                        }
                         Spacer(minLength: 8)
                         ZStack {
-                            CallControl(
-                                kind: .settings,
-                                visible: !isPresentingCall && permissionTitle == nil, namespace: namespace,
-                            ) { showsSettings = true }
+                            CallControl(kind: .settings, visible: showsIdleControls, namespace: namespace) { showsSettings = true }
                             CallControl(
                                 kind: .mute, selected: call.isMuted,
                                 visible: isConnected, namespace: namespace,
                             ) { call.toggleMute() }
                         }
-                        .animation(reduceMotion ? nil : .smooth(duration: isPresentingCall ? 0.45 : 0.24), value: isPresentingCall)
                     }
+                    .animation(reduceMotion ? nil : .smooth(duration: isPresentingCall ? 0.45 : 0.24), value: isPresentingCall)
                 } primary: { width in
                     CallToggleButton(
                         active: isPresentingCall, disabled: requestingMicrophone || call.phase == .ending,
@@ -120,23 +121,12 @@ struct ContentView: View {
             }
         }
         .animation(reduceMotion ? nil : .smooth(duration: 0.45), value: microphonePermission)
-        .overlay(alignment: .topTrailing) {
-            Button {
-                showsCompanion = true
-            } label: {
-                Image(systemName: companion.isPaired ? "display.and.arrow.down" : "display")
-                    .font(.body.weight(.medium))
-                    .frame(width: 44, height: 44)
-            }
-            .buttonStyle(.glass)
-            .padding(.top, 6)
-            .padding(.trailing, 16)
-            .accessibilityLabel("Web companion")
-        }
         .preferredColorScheme(.dark)
-        .task(id: ThemeSync(theme: AppSettings.shared.theme, scenePhase: scenePhase)) {
-            guard scenePhase == .active else { return }
-            await companion.syncTheme(AppSettings.shared.theme)
+        .task { await companion.watchScreen() }
+        .task(id: activeTheme) {
+            if let activeTheme {
+                await companion.syncTheme(activeTheme)
+            }
         }
         .task(id: requestingMicrophone) {
             guard requestingMicrophone else { return }
@@ -164,10 +154,6 @@ struct ContentView: View {
         } message: {
             Text(call.errorMessage ?? "")
         }
-    }
-    private struct ThemeSync: Equatable {
-        let theme: AppTheme
-        let scenePhase: ScenePhase
     }
     private var permissionTitle: String? {
         guard !call.isPresentingCall, microphonePermission != .granted else { return nil }

@@ -43,6 +43,16 @@ Update the app and backend together. Skip retrofits, compatibility layers, and m
 
 Start with the happy path. Validate external input where it enters the system and handle failures the feature can actually encounter. Avoid duplicate checks, speculative fallbacks, and retries without a demonstrated need.
 
+## Official documentation
+
+Check the official docs for the framework and SDK versions in use before choosing an approach. Check what the existing clients can do directly before adding an endpoint, wrapper, or dependency.
+
+Prefer the smallest implementation using built-in framework or platform APIs.
+
+## Before handing back work
+
+Review every changed file against the requested goal. Simplify anything the current feature does not need. Verify the workflow through its normal entry points and resolve issues in scope before handing it back.
+
 ## Code style
 
 Always use curly braces for `if`, `else if`, and `else` bodies, even when they contain a single statement.

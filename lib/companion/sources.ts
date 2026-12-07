@@ -21,12 +21,18 @@ const citation = z.object({ type: z.literal('url_citation'), url: z.string(), ti
 export function retainSources(current: Source[], incoming: Source[]): Source[] {
     const sources = new Map(current.map((source) => [source.url, source]))
     for (const source of incoming) {
-        if (source.url.length > 2048) continue
+        if (source.url.length > 2048) {
+            continue
+        }
         try {
             const url = new URL(source.url)
-            if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.href.length > 2048) continue
+            if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.href.length > 2048) {
+                continue
+            }
             const title = source.title.trim().slice(0, 180) || url.hostname
-            if (!sources.has(url.href)) sources.set(url.href, { url: url.href, title })
+            if (!sources.has(url.href)) {
+                sources.set(url.href, { url: url.href, title })
+            }
         } catch {
             continue
         }
@@ -36,14 +42,20 @@ export function retainSources(current: Source[], incoming: Source[]): Source[] {
 
 export function readSources(event: unknown): Source[] {
     const message = completedMessage.safeParse(event)
-    if (!message.success) return []
+    if (!message.success) {
+        return []
+    }
     const sources: Source[] = []
     for (const part of message.data.event.item.content) {
         const text = outputText.safeParse(part)
-        if (!text.success) continue
+        if (!text.success) {
+            continue
+        }
         for (const annotation of text.data.annotations) {
             const result = citation.safeParse(annotation)
-            if (result.success) sources.push({ url: result.data.url, title: result.data.title ?? '' })
+            if (result.success) {
+                sources.push({ url: result.data.url, title: result.data.title ?? '' })
+            }
         }
     }
     return retainSources([], sources)

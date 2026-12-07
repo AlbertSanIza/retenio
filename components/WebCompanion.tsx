@@ -1,209 +1,111 @@
 'use client'
 
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
-import { api } from '@/convex/_generated/api'
-import type { StudyCard, VisualReference } from '@/lib/companion/presentation'
-import { pairingPrefix, type Caption } from '@/lib/companion/protocol'
-import type { Source } from '@/lib/companion/sources'
 import usePresence from '@convex-dev/presence/react'
 import { cn } from 'cn'
 import { useMutation, useQuery } from 'convex/react'
-import { ScanLine } from 'lucide-react'
 import Image from 'next/image'
 import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useRef, useState } from 'react'
 
-const storageKey = 'retenio.companion'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { api } from '@/convex/_generated/api'
+import type { StudyCard, VisualReference } from '@/lib/companion/presentation'
+import type { Caption } from '@/lib/companion/protocol'
+import type { Source } from '@/lib/companion/sources'
+
 const themes = {
-    evergreen: '[--background:#101e1a] [--companion-glow:#17473d] [--muted-foreground:#c4cfc7] [--primary:#a8e3ce]',
-    midnight: '[--background:#0d1728] [--companion-glow:#1c365c] [--muted-foreground:#c0ccdf] [--primary:#a9d0ff]',
-    plum: '[--background:#201321] [--companion-glow:#492741] [--muted-foreground:#ddd0dc] [--primary:#f5bde3]'
+    Evergreen: '[--background:#101e1a] [--companion-glow:#17473d] [--muted-foreground:#c4cfc7] [--primary:#a8e3ce]',
+    Midnight: '[--background:#0d1728] [--companion-glow:#1c365c] [--muted-foreground:#c0ccdf] [--primary:#a9d0ff]',
+    Plum: '[--background:#201321] [--companion-glow:#492741] [--muted-foreground:#ddd0dc] [--primary:#f5bde3]'
 }
-const titleClass = 'text-[clamp(2.25rem,5vw,3.75rem)] leading-[1.04] font-semibold tracking-[-0.065em] text-balance'
+
 const sidebarTitleClass = 'mb-5 text-[clamp(1.4rem,3vw,1.8rem)] leading-tight font-semibold tracking-tight text-balance'
-type Keys = { viewerToken: string; pairingToken: string }
 
-function randomToken() {
-    return Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, '0')).join('')
-}
-
-function readKeys(): Keys | undefined {
-    const saved = localStorage.getItem(storageKey)
-    if (saved) {
-        return JSON.parse(saved)
-    }
-}
-
-function writeKeys(keys: Keys) {
-    localStorage.setItem(storageKey, JSON.stringify(keys))
-}
-
-export function WebCompanion() {
-    const create = useMutation(api.companion.createScreen)
-    const forget = useMutation(api.companion.forgetScreen)
-    const [screen, setScreen] = useState<Keys>()
-    const [loading, setLoading] = useState(true)
-    const [error, setError] = useState('')
-    const state = useQuery(api.companion.screen, screen ? { viewerToken: screen.viewerToken } : 'skip')
-    const paired = state?.paired === true
-    const call = paired ? state.call : null
-    const theme = paired ? state.theme : 'evergreen'
-    const status =
-        call?.status === 'live'
-            ? 'Live call'
-            : call?.status === 'reconnecting'
-              ? 'Reconnecting'
-              : call
-                ? 'Connecting to call'
-                : paired
-                  ? 'iPhone paired'
-                  : 'Web companion'
+export function WebCompanion({ screenId, saveScreenId }: { screenId: string; saveScreenId: boolean }) {
+    const pair = useQuery(api.get.pair, { screenId }) ?? null
+    const live = pair && 'call' in pair ? pair : null
+    const call = live?.call
+    const unpair = useMutation(api.session.unpair)
+    const theme = pair?.theme ?? 'Evergreen'
 
     useEffect(() => {
-        let active = true
-        async function openScreen() {
-            const saved = readKeys()
-            const keys = saved ?? { viewerToken: randomToken(), pairingToken: randomToken() }
-            if (!saved) {
-                await create(keys)
-                writeKeys(keys)
-            }
-            if (active) setScreen(keys)
+        if (saveScreenId) {
+            window.cookieStore.set('retenio.companion.screenId', screenId).catch(console.error)
         }
-        void openScreen()
-            .catch(() => {
-                if (active) setError('Couldn’t load the pairing code. Try again.')
-            })
-            .finally(() => {
-                if (active) setLoading(false)
-            })
-        return () => {
-            active = false
-        }
-    }, [create])
-
-    async function newCode() {
-        setLoading(true)
-        setError('')
-        try {
-            const keys = { viewerToken: randomToken(), pairingToken: randomToken() }
-            await create(keys)
-            writeKeys(keys)
-            setScreen(keys)
-        } catch {
-            setError('Couldn’t load the pairing code. Try again.')
-        } finally {
-            setLoading(false)
-        }
-    }
-
-    async function disconnect() {
-        if (!screen) return
-        setError('')
-        setLoading(true)
-        try {
-            await forget({ viewerToken: screen.viewerToken })
-        } catch {
-            setError('Couldn’t disconnect this screen. Try again.')
-        } finally {
-            setLoading(false)
-        }
-    }
+    }, [screenId, saveScreenId])
 
     return (
         <main
+            data-theme={theme}
             className={cn(
-                'grid min-h-svh grid-rows-[auto_1fr_auto] bg-background bg-[radial-gradient(ellipse_at_40%_0,var(--companion-glow),transparent_67%)] px-[clamp(1.25rem,5vw,4.5rem)] text-foreground scheme-dark',
+                'grid h-svh grid-rows-[1fr_auto_1fr] overflow-y-auto bg-background bg-[radial-gradient(ellipse_at_40%_0,var(--companion-glow),transparent_67%)] px-[clamp(1.25rem,5vw,4.5rem)] text-foreground scheme-dark',
                 '[--border:#f8fffb29] [--card-foreground:var(--foreground)] [--card:color-mix(in_srgb,var(--background)_84%,var(--primary))] [--foreground:#f7f5ee] [--input:var(--border)] [--muted:#f8fffb14] [--ring:var(--primary)]',
                 themes[theme]
             )}
-            data-theme={theme}
         >
-            {paired && screen && <ScreenPresence room={state.screenId} viewerToken={screen.viewerToken} />}
-            <header className="flex min-h-18 items-center justify-between gap-4 border-b">
-                <h1 className="text-[1.65rem] font-bold tracking-[-0.065em]">Retenio</h1>
-                <span
-                    className="inline-flex items-center gap-2 text-right text-sm text-muted-foreground data-[connected=true]:text-primary"
-                    role="status"
-                    data-connected={paired}
-                >
-                    <span className="size-1.75 shrink-0 rounded-full bg-current" />
-                    {status}
-                </span>
-            </header>
-            <div className="grid content-center justify-items-center py-[clamp(2rem,7vh,5rem)]">
-                {call ? (
-                    <div
-                        className={cn(
-                            'grid w-full gap-8',
-                            call.card
-                                ? 'max-w-272 min-[740px]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]'
-                                : call.sources?.length
-                                  ? 'max-w-272 min-[740px]:grid-cols-[minmax(0,2.5fr)_minmax(12rem,1fr)] min-[740px]:gap-x-[clamp(2rem,5vw,4rem)]'
-                                  : 'max-w-184'
+            {call && live ? (
+                <>
+                    <ScreenPresence room={live.pairId} screenId={screenId} />
+                    <div className="row-start-2 mx-auto w-full max-w-272 min-w-0 py-8">
+                        {call.status !== 'live' && (
+                            <p className="mb-4 text-sm text-muted-foreground" role="status">
+                                {call.status === 'reconnecting' ? 'Reconnecting' : 'Connecting to call'}
+                            </p>
                         )}
-                    >
-                        {call.card && <VisualCard card={call.card} />}
-                        <div className={call.card ? 'grid min-w-0 gap-7' : 'contents'}>
-                            <Transcript key={call.startedAt} captions={call.captions} compact={!!call.card} />
-                            {!!call.sources?.length && <CallSources sources={call.sources} />}
+                        <div
+                            className={cn(
+                                'grid w-full gap-8',
+                                call.card
+                                    ? 'min-[740px]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]'
+                                    : call.sources.length
+                                      ? 'min-[740px]:grid-cols-[minmax(0,2.5fr)_minmax(12rem,1fr)]'
+                                      : 'mx-auto max-w-184'
+                            )}
+                        >
+                            {call.card && <VisualCard card={call.card} />}
+                            <div className={call.card ? 'grid min-w-0 gap-7' : 'contents'}>
+                                <Transcript key={call.startedAt} captions={call.captions} compact={!!call.card} />
+                                {!!call.sources.length && <CallSources sources={call.sources} />}
+                            </div>
                         </div>
                     </div>
-                ) : paired ? (
-                    <section className="grid gap-3">
-                        <h2 className={titleClass}>Ready when you are.</h2>
-                        <p className="text-muted-foreground">Start a Retenio call on your iPhone to follow it here.</p>
-                    </section>
-                ) : (
-                    <section className="grid w-full max-w-172 items-center justify-items-start gap-[clamp(1.5rem,7vw,4rem)] min-[521px]:grid-cols-[1fr_auto]">
-                        <div className="grid gap-3">
-                            <h2 className={titleClass}>Connect your iPhone.</h2>
-                            <p className="text-muted-foreground">Open Web companion in Retenio, then scan this code.</p>
-                        </div>
-                        {screen && state?.paired === false ? (
-                            <QRCodeSVG
-                                className="aspect-square w-53 max-w-full rounded-xl"
-                                role="img"
-                                title="QR code to connect this screen to Retenio"
-                                value={pairingPrefix + screen.pairingToken}
-                                size={212}
-                                level="M"
-                                marginSize={4}
-                            />
-                        ) : loading || (screen && state === undefined) ? (
-                            <div
-                                className="grid aspect-square w-53 max-w-full place-items-center rounded-xl border p-4 text-center text-muted-foreground"
-                                role="status"
-                            >
-                                Getting your code…
-                            </div>
-                        ) : (
-                            <Button variant="outline" className="h-11" onClick={newCode}>
-                                <ScanLine aria-hidden="true" data-icon="inline-start" /> Get a new QR code
-                            </Button>
-                        )}
-                    </section>
-                )}
-                {error && (
-                    <p className="mt-4 text-red-200" role="alert">
-                        {error}
-                    </p>
-                )}
-            </div>
-            {paired && (
-                <footer className="flex min-h-18 items-center justify-end border-t">
-                    <Button variant="outline" className="h-11" onClick={disconnect} disabled={loading}>
+                </>
+            ) : (
+                <section className="row-start-2 flex max-w-full flex-col items-center gap-6 justify-self-center py-[clamp(2rem,7vh,5rem)] min-[521px]:flex-row min-[521px]:gap-8">
+                    <h1 className="text-[clamp(3.5rem,8vw,6rem)] leading-none font-semibold tracking-[-0.065em]">Retenio</h1>
+                    {pair === null && (
+                        <Card className="bg-white">
+                            <CardContent>
+                                <QRCodeSVG
+                                    level="M"
+                                    role="img"
+                                    title="QR code to connect this screen to Retenio"
+                                    className="aspect-square w-53 max-w-full rounded-lg"
+                                    size={212}
+                                    value={`retenio:companion:${screenId}`}
+                                />
+                            </CardContent>
+                        </Card>
+                    )}
+                </section>
+            )}
+            <footer className="row-start-3 grid justify-items-end gap-2 self-end pb-4">
+                {pair && (
+                    <Button variant="outline" className="h-11" onClick={() => unpair({ screenId }).catch(console.error)}>
                         Disconnect screen
                     </Button>
-                </footer>
-            )}
+                )}
+                <p className="text-sm text-muted-foreground">
+                    ID <code className="font-mono">{screenId.slice(-8)}</code>
+                </p>
+            </footer>
         </main>
     )
 }
 
-function ScreenPresence({ room, viewerToken }: { room: string; viewerToken: string }) {
-    usePresence(api.presence, room, viewerToken, 5000)
+function ScreenPresence({ room, screenId }: { room: string; screenId: string }) {
+    usePresence(api.presence, room, screenId, 5000)
     return null
 }
 
@@ -280,7 +182,9 @@ function ReferenceImages({ images }: { images: VisualReference[] }) {
                                 const unavailable = [...failed, image.url]
                                 setFailed(unavailable)
                                 const next = images.findIndex((option) => !unavailable.includes(option.url))
-                                if (next !== -1) setActive(next)
+                                if (next !== -1) {
+                                    setActive(next)
+                                }
                             }}
                         />
                     )}
@@ -336,7 +240,9 @@ function Transcript({ captions, compact }: { captions: Caption[]; compact: boole
     const follow = useRef(true)
     useEffect(() => {
         const view = scroll.current
-        if (view && follow.current) view.scrollTop = view.scrollHeight
+        if (view && follow.current) {
+            view.scrollTop = view.scrollHeight
+        }
     }, [captions])
 
     return (
