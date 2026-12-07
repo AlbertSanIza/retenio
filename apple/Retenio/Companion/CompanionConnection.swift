@@ -66,7 +66,6 @@ final class CompanionConnection {
     private(set) var isPaired = false
     private(set) var isUpdating = false
     private(set) var errorMessage: String?
-    private var version = 0
     private var connectionChange = 0
 
     private var backend: CompanionBackend? {
@@ -78,14 +77,13 @@ final class CompanionConnection {
             if ProcessInfo.processInfo.environment["RETENIO_TEST_DEFAULTS_SUITE"] != nil { return }
         #endif
         guard let backend else { return }
-        let version = nextVersion()
         let change = connectionChange
         for attempt in 0..<3 {
-            guard !Task.isCancelled, version == self.version else { return }
+            guard !Task.isCancelled else { return }
             do {
-                let data = try await backend.send(["type": "theme", "theme": theme.rawValue, "version": version])
+                let data = try await backend.send(["type": "theme", "theme": theme.rawValue])
                 let reply = try JSONDecoder().decode(CompanionBackend.Reply.self, from: data)
-                if !Task.isCancelled, change == connectionChange, version == self.version, !isUpdating {
+                if !Task.isCancelled, change == connectionChange, !isUpdating {
                     isPaired = reply.paired
                 }
                 return
@@ -95,9 +93,9 @@ final class CompanionConnection {
         }
     }
 
-    func pair(_ token: String, theme: AppTheme) async -> Bool {
+    func pair(_ screenId: String, theme: AppTheme) async -> Bool {
         await changeConnection(
-            ["type": "pair", "pairingToken": token, "theme": theme.rawValue, "version": nextVersion()],
+            ["type": "pair", "screenId": screenId, "theme": theme.rawValue],
             paired: true,
         )
     }
@@ -128,8 +126,4 @@ final class CompanionConnection {
         }
     }
 
-    private func nextVersion() -> Int {
-        version = max(version + 1, Int(Date.now.timeIntervalSince1970 * 1_000))
-        return version
-    }
 }

@@ -8,18 +8,18 @@ struct CompanionSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var scansCode = false
-    @State private var pairingToken: String?
+    @State private var screenId: String?
     @State private var cameraError: String?
 
     var body: some View {
         NavigationStack {
             Form {
-                if let pairingToken {
+                if let screenId {
                     Section {
                         Button("Connect this screen") {
                             Task {
-                                if await companion.pair(pairingToken, theme: AppSettings.shared.theme) {
-                                    self.pairingToken = nil
+                                if await companion.pair(screenId, theme: AppSettings.shared.theme) {
+                                    self.screenId = nil
                                 }
                             }
                         }
@@ -62,8 +62,8 @@ struct CompanionSheet: View {
             }
             .sheet(isPresented: $scansCode) {
                 NavigationStack {
-                    CompanionScanner { token in
-                        pairingToken = token
+                    CompanionScanner { id in
+                        screenId = id
                         scansCode = false
                     } onFailure: {
                         scansCode = false
