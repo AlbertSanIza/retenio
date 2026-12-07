@@ -224,15 +224,10 @@ struct Backend {
     var load: (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }
 
     func answer(for sdp: String, voice: ConversationVoice) async throws -> String {
-        struct Offer: Encodable {
-            let sdp: String
-            let voice: String
-            let supportsVoiceHangup = true
-        }
         var request = URLRequest(url: url, timeoutInterval: 20)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(Offer(sdp: sdp, voice: voice.rawValue))
+        request.httpBody = try JSONEncoder().encode(["sdp": sdp, "voice": voice.rawValue])
         let (data, response) = try await load(request)
         struct Answer: Decodable { let sdp: String }
         struct Failure: Decodable { let error: String }
