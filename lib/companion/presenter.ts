@@ -1,5 +1,5 @@
 import { findVisualReferences, projectDisplay } from './display-model'
-import { applyDisplayAction, type Presentation, type VisualReference } from './presentation'
+import { applyDisplayPlan, type Presentation, type VisualReference } from './presentation'
 import { captionTurns, retainFragments, type Fragment } from './protocol'
 
 export class Presenter {
@@ -15,7 +15,7 @@ export class Presenter {
     private callerAt = -1
     private reviewedCallerAt = -1
     private lookup?: AbortController
-    private result?: { through: number; images: VisualReference[] }
+    private result?: { requestedAt: number; images: VisualReference[] }
 
     constructor(
         private readonly apiKey: string,
@@ -32,8 +32,9 @@ export class Presenter {
         this.reviewedCallerAt = current?.through ?? -1
         this.callerAt = Math.max(this.callerAt, ...this.history.filter(({ caption }) => caption.speaker === 'user').map(({ caption }) => caption.end))
         this.ready = true
-        if (current?.card?.kind === 'images' && current.card.images === undefined) {
-            this.search(current.through, current.card.title)
+        const gallery = current?.panels.ImageGallery
+        if (gallery && gallery.images === undefined) {
+            this.search(gallery.requestedAt, gallery.title)
         }
         if (this.history.length) {
             this.schedule()
@@ -87,19 +88,23 @@ export class Presenter {
         this.projection = controller
         this.projectedRevision = revision
         try {
-            const action = await projectDisplay(this.apiKey, turns, this.current, AbortSignal.any([controller.signal, AbortSignal.timeout(7000)]))
-            if (!this.active || !action || this.callerAt > callerAt) {
+            const plan = await projectDisplay(this.apiKey, turns, this.current, AbortSignal.any([controller.signal, AbortSignal.timeout(7000)]))
+            if (!this.active || !plan || this.callerAt > callerAt) {
                 return
             }
             this.reviewedCallerAt = callerAt
-            const display = applyDisplayAction(this.current, action, turns)
+            const display = applyDisplayPlan(this.current, plan, turns)
             if (display) {
-                this.lookup?.abort()
-                this.result = undefined
+                const previousGallery = this.current?.panels.ImageGallery
+                const gallery = display.panels.ImageGallery
                 this.current = display
                 this.publish(display)
-                if (display.card?.kind === 'images') {
-                    this.search(display.through, display.card.title)
+                if (gallery?.requestedAt !== previousGallery?.requestedAt) {
+                    this.lookup?.abort()
+                    this.result = undefined
+                    if (gallery) {
+                        this.search(gallery.requestedAt, gallery.title)
+                    }
                 }
             }
             this.publishResult()
@@ -113,14 +118,14 @@ export class Presenter {
         }
     }
 
-    private search(through: number, title: string) {
+    private search(requestedAt: number, title: string) {
         const controller = new AbortController()
         this.lookup = controller
         void findVisualReferences(this.apiKey, title, controller.signal).then((images) => {
             if (!this.active || controller.signal.aborted) {
                 return
             }
-            this.result = { through, images }
+            this.result = { requestedAt, images }
             this.publishResult()
         })
     }
@@ -128,10 +133,11 @@ export class Presenter {
     private publishResult() {
         const result = this.result
         const current = this.current
-        if (!result || !current || current.card?.kind !== 'images' || result.through !== current.through || this.callerAt > this.reviewedCallerAt) {
+        const gallery = current?.panels.ImageGallery
+        if (!result || !current || !gallery || result.requestedAt !== gallery.requestedAt || this.callerAt > this.reviewedCallerAt) {
             return
         }
-        this.current = { ...current, card: { ...current.card, images: result.images } }
+        this.current = { ...current, panels: { ...current.panels, ImageGallery: { ...gallery, images: result.images } } }
         this.result = undefined
         this.publish(this.current)
     }
