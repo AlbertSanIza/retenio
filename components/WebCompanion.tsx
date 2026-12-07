@@ -21,8 +21,11 @@ function subscribeToScreenId(onChange: () => void) {
         browserScreenId = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, '0')).join('')
         try {
             const saved = localStorage.getItem(storageKey)
-            if (saved && /^[a-f0-9]{64}$/.test(saved)) browserScreenId = saved
-            else localStorage.setItem(storageKey, browserScreenId)
+            if (saved && /^[a-f0-9]{64}$/.test(saved)) {
+                browserScreenId = saved
+            } else {
+                localStorage.setItem(storageKey, browserScreenId)
+            }
         } catch {
             // The active tab can still pair when browser storage is unavailable.
         }
@@ -45,7 +48,9 @@ export function WebCompanion() {
     const pairingCode = screenId ? `retenio:companion:${screenId}` : undefined
 
     async function disconnect() {
-        if (!screenId) return
+        if (!screenId) {
+            return
+        }
         setError('')
         setDisconnecting(true)
         try {
