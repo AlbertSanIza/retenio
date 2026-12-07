@@ -6,51 +6,29 @@ import { api } from '@/convex/_generated/api'
 import { cn } from 'cn'
 import { useMutation, useQuery } from 'convex/react'
 import { QRCodeSVG } from 'qrcode.react'
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 
-const storageKey = 'retenio.companion.screenId'
 const themes = {
     Evergreen: '[--background:#101e1a] [--companion-glow:#17473d] [--muted-foreground:#c4cfc7] [--primary:#a8e3ce]',
     Midnight: '[--background:#0d1728] [--companion-glow:#1c365c] [--muted-foreground:#c0ccdf] [--primary:#a9d0ff]',
     Plum: '[--background:#201321] [--companion-glow:#492741] [--muted-foreground:#ddd0dc] [--primary:#f5bde3]'
 }
-let browserScreenId: string | undefined
-
-function subscribeToScreenId(onChange: () => void) {
-    if (!browserScreenId) {
-        browserScreenId = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, '0')).join('')
-        try {
-            const saved = localStorage.getItem(storageKey)
-            if (saved && /^[a-f0-9]{64}$/.test(saved)) {
-                browserScreenId = saved
-            } else {
-                localStorage.setItem(storageKey, browserScreenId)
-            }
-        } catch {
-            // The active tab can still pair when browser storage is unavailable.
-        }
-        onChange()
-    }
-    return () => {}
-}
-
-export function WebCompanion() {
+export function WebCompanion({ screenId, saveScreenId }: { screenId: string; saveScreenId: boolean }) {
     const unpair = useMutation(api.session.unpair)
-    const screenId = useSyncExternalStore(
-        subscribeToScreenId,
-        () => browserScreenId,
-        () => undefined
-    )
     const [disconnecting, setDisconnecting] = useState(false)
     const [error, setError] = useState('')
-    const pair = useQuery(api.get.pair, screenId ? { screenId } : 'skip')
+    const pair = useQuery(api.get.pair, { screenId })
     const theme = pair?.theme ?? 'Evergreen'
-    const pairingCode = screenId ? `retenio:companion:${screenId}` : undefined
+    const pairingCode = `retenio:companion:${screenId}`
+
+    useEffect(() => {
+        if (saveScreenId) {
+            const secure = window.location.protocol === 'https:' ? '; Secure' : ''
+            document.cookie = `retenio.companion.screenId=${screenId}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`
+        }
+    }, [screenId, saveScreenId])
 
     async function disconnect() {
-        if (!screenId) {
-            return
-        }
         setError('')
         setDisconnecting(true)
         try {
@@ -74,22 +52,16 @@ export function WebCompanion() {
             <div className="row-start-2 grid justify-items-center py-[clamp(2rem,7vh,5rem)]">
                 <section className="grid w-fit max-w-full items-center justify-items-center gap-6 min-[521px]:grid-cols-[auto_auto] min-[521px]:gap-8">
                     <h1 className="text-[clamp(3.5rem,8vw,6rem)] leading-none font-semibold tracking-[-0.065em]">Retenio</h1>
-                    <Card className={pairingCode ? 'bg-white' : 'bg-transparent ring-0'}>
+                    <Card className="bg-white">
                         <CardContent>
-                            {pairingCode ? (
-                                <QRCodeSVG
-                                    level="M"
-                                    role="img"
-                                    title="QR code to connect this screen to Retenio"
-                                    className="aspect-square w-53 max-w-full rounded-lg"
-                                    size={212}
-                                    value={pairingCode}
-                                />
-                            ) : (
-                                <div className="aspect-square w-53 max-w-full" role="status">
-                                    <span className="sr-only">Loading pairing code…</span>
-                                </div>
-                            )}
+                            <QRCodeSVG
+                                level="M"
+                                role="img"
+                                title="QR code to connect this screen to Retenio"
+                                className="aspect-square w-53 max-w-full rounded-lg"
+                                size={212}
+                                value={pairingCode}
+                            />
                         </CardContent>
                     </Card>
                 </section>
