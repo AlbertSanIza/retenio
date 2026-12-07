@@ -11,9 +11,9 @@ const offerSchema = z.object({
     voice: z.enum(['alloy', 'ash', 'ballad', 'cedar', 'coral', 'echo', 'marin', 'sage', 'shimmer', 'verse'])
 })
 
-const liveInstructions = readFileSync(join(process.cwd(), 'app/api/prompts/conversation.md'), 'utf8').trim()
+const liveInstructions = readFileSync(join(process.cwd(), 'app/api/voice/prompts/conversation.md'), 'utf8').trim()
 
-const backendInstructions = readFileSync(join(process.cwd(), 'app/api/prompts/delegation.md'), 'utf8').trim()
+const backendInstructions = readFileSync(join(process.cwd(), 'app/api/voice/prompts/delegation.md'), 'utf8').trim()
 
 export async function POST(request: Request) {
     const offer = offerSchema.safeParse(await request.json().catch(() => null))
