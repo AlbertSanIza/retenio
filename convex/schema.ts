@@ -4,10 +4,6 @@ import { v } from 'convex/values'
 export const companionTheme = v.union(v.literal('evergreen'), v.literal('midnight'), v.literal('plum'))
 
 export default defineSchema({
-    tasks: defineTable({
-        text: v.string(),
-        isCompleted: v.boolean()
-    }),
     companionScreens: defineTable({
         viewerHash: v.string(),
         pairingHash: v.optional(v.string()),

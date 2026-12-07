@@ -9,7 +9,6 @@
  */
 
 import type * as companion from "../companion.js";
-import type * as tasks from "../tasks.js";
 
 import type {
   ApiFromModules,
@@ -19,7 +18,6 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   companion: typeof companion;
-  tasks: typeof tasks;
 }>;
 
 /**
