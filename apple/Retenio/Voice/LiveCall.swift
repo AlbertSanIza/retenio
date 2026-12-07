@@ -9,6 +9,7 @@ final class LiveCall {
 
     private(set) var phase: Phase = .idle
     private(set) var activity = CallCaptions()
+    private(set) var workStatus: CallWork.Status?
     private(set) var isMuted = false
     private(set) var isSpeaker = false
     private(set) var inputLevel: Float = 0
@@ -24,6 +25,7 @@ final class LiveCall {
     @ObservationIgnored private var startup: Task<Void, Never>?
     @ObservationIgnored private var meter: Task<Void, Never>?
     @ObservationIgnored private var deadline: Task<Void, Never>?
+    @ObservationIgnored private var work = CallWork()
     @ObservationIgnored private lazy var systemCall: SystemCall = {
         let call = SystemCall { try Self.configureAudio() }
         call.onEnd = { [weak self] in self?.finish() }
@@ -168,6 +170,11 @@ final class LiveCall {
             fail("GPT Live reported a voice session error.")
         case "session.input_transcript.delta", "session.output_transcript.delta":
             activity.receive(event)
+        case "session.paused", "session.resumed", "session.delegation.created", "response.event":
+            guard phase == .connected else { return }
+            work.receive(event)
+            let status = work.status
+            if workStatus != status { workStatus = status }
         default:
             break
         }
@@ -227,6 +234,8 @@ final class LiveCall {
         #endif
         inputLevel = 0
         level = 0
+        work = CallWork()
+        workStatus = nil
         startedAt = nil
         isMuted = false
         isSpeaker = false

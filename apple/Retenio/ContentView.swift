@@ -10,6 +10,7 @@ struct ContentView: View {
     @State private var requestingMicrophone = false
     @State private var showsSettings = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .footnote) private var workStatusHeight = 24.0
 
     init(
         call: LiveCall,
@@ -21,14 +22,17 @@ struct ContentView: View {
 
     var body: some View {
         let isConnected = call.phase == .connected
+        let workStatus = isConnected ? call.workStatus : nil
         CallCanvas { geometry in
             let width = geometry.size.width
             let height = geometry.size.height
             let headerHeight = min(128, height * 0.4)
-            let visualHeight = min(140, max(0, height - headerHeight))
-            let voiceY = min(height - visualHeight / 2, max(headerHeight + visualHeight / 2, height * 0.43))
+            let statusHeight = isConnected || call.phase == .ending ? min(workStatusHeight, height * 0.25) : 0
+            let visualHeight = min(140, max(0, height - headerHeight - statusHeight))
+            let voiceY = min(height - visualHeight / 2 - statusHeight, max(headerHeight + visualHeight / 2, height * 0.43))
             let titleScale = min(1, min(width / 340, headerHeight / 128))
-            let detailsTop = voiceY + visualHeight / 2 + 16
+            let visualBottom = voiceY + visualHeight / 2
+            let detailsTop = visualBottom + max(16, statusHeight + 8)
             let detailsHeight = max(0, height - detailsTop - 8)
             ZStack {
                 RetenioWordmark()
@@ -49,6 +53,19 @@ struct ContentView: View {
                 .frame(width: 240, height: 140)
                 .scaleEffect(min(width / 280, visualHeight / 140))
                 .position(x: width / 2, y: voiceY)
+                ZStack {
+                    if let workStatus {
+                        Text(workStatus.label)
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(.white.opacity(0.85))
+                            .multilineTextAlignment(.center)
+                            .id(workStatus)
+                            .transition(WorkStatusTransition())
+                    }
+                }
+                .frame(width: max(0, width - 32), height: statusHeight)
+                .position(x: width / 2, y: visualBottom + statusHeight / 2)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.28), value: workStatus)
                 if (isConnected || call.phase == .ending) && detailsHeight >= 60 {
                     CallDetails(call: call)
                         .frame(width: max(0, width - 48), height: detailsHeight)
@@ -137,6 +154,27 @@ struct ContentView: View {
             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
         default:
             requestingMicrophone = true
+        }
+    }
+}
+
+private struct WorkStatusTransition: Transition {
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content
+            .mask(alignment: .leading) {
+                Rectangle().scaleEffect(x: phase == .willAppear ? 0 : 1, y: 1, anchor: .leading)
+            }
+            .opacity(phase == .didDisappear ? 0 : 1)
+    }
+}
+
+private extension CallWork.Status {
+    var label: LocalizedStringKey {
+        switch self {
+        case .working: "Working on it…"
+        case .webSearch: "Searching the web…"
+        case .openAIDocs: "Checking OpenAI docs…"
+        case .waitingForSpeech: "Ready when you are"
         }
     }
 }

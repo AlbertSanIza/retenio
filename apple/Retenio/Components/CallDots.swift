@@ -5,6 +5,7 @@ struct CallDots: View {
     let active: Bool
     let tint: Color
     var level: Float = 0
+    var isQuiet = false
     var motionDisabled = false
     var glass: Glass? = .clear
     var glassTintStrength = RetenioTheme.waveformTintStrength
@@ -15,31 +16,35 @@ struct CallDots: View {
     @State private var separation = 0.0
     @State private var motionStartedAt: Date?
     @State private var transitionGeneration = 0
-    @State private var previousLevel = 0.0
-    @State private var targetLevel = 0.0
-    @State private var levelChangedAt = Date.now
+    @State private var voiceLevel = Envelope(initialValue: 0, attack: 0.09, release: 0.28)
+    @State private var brightness = Envelope(initialValue: 1, attack: 0.07, release: 0.18)
 
     private var presentation: CallVisualState { visualState ?? CallVisualState(active: active, connected: true) }
     private var still: Bool { reduceMotion || motionDisabled }
 
     var body: some View {
         let tintedGlass = glass?.tint(tint.opacity(glassTintStrength))
+        let opacityTarget: Double? = presentation.active ? (presentation.connected && isQuiet ? 0.5 : 1) : nil
         // Keep the container outside the per-frame and morph updates.
         GlassEffectContainer(spacing: 8) {
             TimelineView(.animation(paused: !presentation.active || still || scenePhase != .active)) { timeline in
                 let elapsed = motionStartedAt.map { max(0, timeline.date.timeIntervalSince($0)) } ?? 0
                 let ramp = still ? 0 : min(1, elapsed / 0.2)
+                let opacity = still ? brightness.target : brightness.value(at: timeline.date)
+                let speechAmount = 2 * (opacity - 0.5)
                 CallShape(
                     separation: separation,
                     time: still ? 0 : timeline.date.timeIntervalSinceReferenceDate,
                     motionTime: elapsed,
                     motionAmount: ramp * ramp * (3 - 2 * ramp),
-                    level: smoothedLevel(at: timeline.date),
+                    level: voiceLevel.value(at: timeline.date) * speechAmount,
+                    breathAmount: 0.3 + 0.7 * speechAmount,
                     motionDisabled: still,
                     tint: tint,
                     glass: tintedGlass,
                     glassGradientStrength: glassGradientStrength,
                 )
+                .opacity(opacity)
             }
         }
         .onChange(of: presentation, initial: true) { old, new in
@@ -48,12 +53,10 @@ struct CallDots: View {
         }
         .onChange(of: still) { _, _ in transition(to: presentation, animated: false) }
         .onChange(of: level, initial: true) { _, new in
-            let target = new.isFinite ? Double(max(0, min(1, new))) : 0
-            guard target != targetLevel else { return }
-            let now = Date.now
-            previousLevel = smoothedLevel(at: now)
-            targetLevel = target
-            levelChangedAt = now
+            voiceLevel.update(to: new.isFinite ? Double(max(0, min(1, new))) : 0)
+        }
+        .onChange(of: opacityTarget, initial: true) { _, target in
+            if let target { brightness.update(to: target) }
         }
         .onDisappear {
             transitionGeneration += 1
@@ -87,10 +90,33 @@ struct CallDots: View {
         }
     }
 
-    private func smoothedLevel(at date: Date) -> Double {
-        let response = targetLevel > previousLevel ? 0.09 : 0.28
-        let elapsed = max(0, date.timeIntervalSince(levelChangedAt))
-        return targetLevel + (previousLevel - targetLevel) * exp(-elapsed / response)
+    private struct Envelope {
+        private(set) var target: Double
+        private let attack: Double
+        private let release: Double
+        private var previous: Double
+        private var changedAt = Date.now
+
+        init(initialValue: Double, attack: Double, release: Double) {
+            target = initialValue
+            previous = initialValue
+            self.attack = attack
+            self.release = release
+        }
+
+        mutating func update(to newValue: Double) {
+            guard newValue != target else { return }
+            let now = Date.now
+            previous = value(at: now)
+            target = newValue
+            changedAt = now
+        }
+
+        func value(at date: Date) -> Double {
+            let response = target > previous ? attack : release
+            let elapsed = max(0, date.timeIntervalSince(changedAt))
+            return target + (previous - target) * exp(-elapsed / response)
+        }
     }
 }
 
@@ -100,6 +126,7 @@ struct CallShape: View, Animatable {
     var motionTime: TimeInterval = 0
     var motionAmount: Double = 0
     var level: Double = 0
+    var breathAmount = 1.0
     var motionDisabled = false
     let tint: Color
     var glass: Glass? = nil
@@ -142,20 +169,22 @@ struct CallShape: View, Animatable {
     private func rectangles(in size: CGSize) -> [CGRect] {
         let progress = min(1, max(0, separation))
         let softness = 1 - progress
+        let breathHeight = 3 * breathAmount
+        let bobHeight = 2 * breathAmount
         return (0..<4).map { index in
             let offset = Double(index) - 1.5
             let phase = time * 1.6 + Double(index) * 1.4
             let dotPhase = motionTime * 1.5 + Double(index) * 0.82
             let voicePhase = motionTime * 3.2 + Double(index) * 0.82
-            let breath = (sin(dotPhase) + 1) * 3
+            let breath = (sin(dotPhase) + 1) * breathHeight
             // Land in the first breathing pose; ramp only the movement away from it.
-            let restingBreath = motionDisabled ? 0 : (sin(Double(index) * 0.82) + 1) * 3
-            let restingOffset = motionDisabled ? 0 : sin(Double(index) * 0.82) * 2
+            let restingBreath = motionDisabled ? 0 : (sin(Double(index) * 0.82) + 1) * breathHeight
+            let restingOffset = motionDisabled ? 0 : sin(Double(index) * 0.82) * bobHeight
             let voice = level * (30 + (sin(voicePhase) + 1) * 29)
             let width = 38 + softness * (38 + sin(phase) * 4)
             let height = 38 + softness * (42 + cos(phase * 0.8) * 6) + progress * restingBreath + motionAmount * (breath - restingBreath + voice)
             let x = size.width / 2 + offset * (6 + 44 * progress)
-            let y = size.height / 2 + sin(phase) * 5 * softness + progress * restingOffset + (sin(dotPhase) * 2 - restingOffset) * motionAmount
+            let y = size.height / 2 + sin(phase) * 5 * softness + progress * restingOffset + (sin(dotPhase) * bobHeight - restingOffset) * motionAmount
             return CGRect(x: x - width / 2, y: y - height / 2, width: width, height: height)
         }
     }
@@ -209,7 +238,7 @@ struct CallShape: View, Animatable {
 }
 
 #Preview("Quiet Call") {
-    CallDots(active: true, tint: RetenioTheme.accent)
+    CallDots(active: true, tint: RetenioTheme.accent, isQuiet: true)
         .frame(width: 240, height: 140)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { CallBackground() }

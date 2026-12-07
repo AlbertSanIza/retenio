@@ -7,8 +7,7 @@ struct CallWaveform: View {
         CallDots(
             active: call.phase == .connected, tint: RetenioTheme.accent,
             level: call.phase == .connected ? call.level : 0,
+            isQuiet: !call.isSpeaking,
         )
-        .opacity(call.phase != .connected || call.isSpeaking ? 1 : 0.5)
-        .animation(.easeInOut(duration: 0.2), value: call.isSpeaking)
     }
 }
