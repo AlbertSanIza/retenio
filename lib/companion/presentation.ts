@@ -42,7 +42,7 @@ export function applyDisplayAction(current: Presentation | undefined, action: Di
             return { through, card: null }
         case 'images':
             if (!text || text.length > 160) return
-            if (previous?.kind === 'images' && normalized(previous.title) === normalized(text)) return
+            if (previous?.kind === 'images' && previous.images?.length !== 0 && normalized(previous.title) === normalized(text)) return
             return { through, card: { kind: 'images', title: text } }
         case 'quiz':
             if (text.length > 400 || !text.normalize('NFKC').endsWith('?') || !turn.text.normalize('NFKC').includes('?') || !wasSpoken(text, turn)) return

@@ -108,16 +108,16 @@ export function readVisualReferences(items: unknown[], title: string): VisualRef
     return images
 }
 
-export async function findVisualReferences(apiKey: string, title: string, signal: AbortSignal) {
+async function searchForVisuals(apiKey: string, title: string, query: string, signal: AbortSignal) {
     const items = await respond(
         apiKey,
         {
-            model: 'gpt-6.2-astra',
+            model: 'gpt-6.2-sol',
             reasoning: { effort: 'low' },
             max_output_tokens: 500,
             instructions:
-                'Use image search. Seek an accurate, clear visual from an authoritative primary or educational source. Prefer labeled educational diagrams to decorative photos when they explain the subject. For medical or scientific material prefer government, medical reference, university, or established educational publishers.',
-            input: title,
+                'Run an image search for the requested visual. Prefer accurate, labeled diagrams and use the requested publisher when named. For medical and scientific topics prefer government, university, or established educational sources. A brief final response is enough.',
+            input: query,
             tools: [{ type: 'web_search', search_content_types: ['image'], image_settings: { max_results: 4, caption: true } }],
             tool_choice: { type: 'web_search' },
             include: ['web_search_call.results']
@@ -125,4 +125,12 @@ export async function findVisualReferences(apiKey: string, title: string, signal
         signal
     )
     return readVisualReferences(items, title)
+}
+
+export async function findVisualReferences(apiKey: string, title: string, signal: AbortSignal) {
+    const images = await searchForVisuals(apiKey, title, title, AbortSignal.any([signal, AbortSignal.timeout(10_000)])).catch(() => [])
+    if (images.length || signal.aborted) return images
+    return searchForVisuals(apiKey, title, `Find a relevant image for this topic: ${title}`, AbortSignal.any([signal, AbortSignal.timeout(8_000)])).catch(
+        () => []
+    )
 }

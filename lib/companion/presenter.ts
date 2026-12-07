@@ -94,13 +94,11 @@ export class Presenter {
     private search(through: number, title: string) {
         const controller = new AbortController()
         this.lookup = controller
-        void findVisualReferences(this.apiKey, title, AbortSignal.any([controller.signal, AbortSignal.timeout(14000)]))
-            .catch(() => [])
-            .then((images) => {
-                if (!this.active || controller.signal.aborted) return
-                this.result = { through, images }
-                this.publishResult()
-            })
+        void findVisualReferences(this.apiKey, title, controller.signal).then((images) => {
+            if (!this.active || controller.signal.aborted) return
+            this.result = { through, images }
+            this.publishResult()
+        })
     }
 
     private publishResult() {

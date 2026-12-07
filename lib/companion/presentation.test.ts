@@ -1,5 +1,5 @@
-import { expect, test } from 'bun:test'
-import { readVisualReferences } from './display-model'
+import { expect, spyOn, test } from 'bun:test'
+import { findVisualReferences, readVisualReferences } from './display-model'
 import { applyDisplayAction } from './presentation'
 import type { Caption } from './protocol'
 
@@ -64,4 +64,19 @@ test('image results require a safe HTTPS asset and a source', () => {
         }
     ]
     expect(readVisualReferences(output, 'Saturn')).toEqual([{ url: item.image_url, source: item.source_website_url, caption: 'Saturn' }])
+})
+
+test('image lookup retries once when the first search returns no images', async () => {
+    const item = { type: 'image_result', image_url: 'https://example.org/heart.png', source_website_url: 'https://example.org/heart' }
+    const fetch = spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(Response.json({ output: [] }))
+        .mockResolvedValueOnce(Response.json({ output: [{ type: 'web_search_call', status: 'completed', results: [item] }] }))
+    try {
+        expect(await findVisualReferences('fixture', 'Heart diagram', new AbortController().signal)).toEqual([
+            { url: item.image_url, source: item.source_website_url, caption: 'Heart diagram' }
+        ])
+        expect(fetch).toHaveBeenCalledTimes(2)
+    } finally {
+        fetch.mockRestore()
+    }
 })
