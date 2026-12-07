@@ -32,7 +32,7 @@ function subscribeToScreenId(onChange: () => void) {
 }
 
 export function WebCompanion() {
-    const unpair = useMutation(api.screen.unpair)
+    const unpair = useMutation(api.session.unpair)
     const screenId = useSyncExternalStore(
         subscribeToScreenId,
         () => browserScreenId,
@@ -40,7 +40,7 @@ export function WebCompanion() {
     )
     const [disconnecting, setDisconnecting] = useState(false)
     const [error, setError] = useState('')
-    const pairedTheme = useQuery(api.screen.theme, screenId ? { screenId } : 'skip')
+    const pairedTheme = useQuery(api.get.theme, screenId ? { screenId } : 'skip')
     const theme = pairedTheme ?? 'Evergreen'
     const pairingCode = screenId ? `retenio:companion:${screenId}` : undefined
 

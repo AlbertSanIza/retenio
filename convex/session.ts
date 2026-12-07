@@ -1,7 +1,7 @@
 import { ConvexError, v } from 'convex/values'
+
 import { mutation, type QueryCtx } from './_generated/server'
 import { THEME } from './schema'
-import { pairForScreen } from './screen'
 
 export const pair = mutation({
     args: { screenId: v.string(), deviceId: v.string(), theme: THEME },
@@ -18,33 +18,31 @@ export const pair = mutation({
     }
 })
 
-export const syncTheme = mutation({
-    args: { deviceId: v.string(), theme: THEME },
-    handler: async (ctx, { deviceId, theme }) => {
-        const pair = await pairForDevice(ctx, deviceId)
-        if (!pair) {
-            return false
-        }
-        if (pair.theme !== theme) {
-            await ctx.db.patch('companionPairs', pair._id, { theme })
-        }
-        return true
-    }
-})
-
 export const unpair = mutation({
-    args: { deviceId: v.string() },
-    handler: async (ctx, { deviceId }) => {
-        const pair = await pairForDevice(ctx, deviceId)
+    args: { deviceId: v.optional(v.string()), screenId: v.optional(v.string()) },
+    handler: async (ctx, { deviceId, screenId }) => {
+        const id = deviceId ?? screenId
+        if (id === undefined || (deviceId !== undefined && screenId !== undefined)) {
+            throw new ConvexError('Provide either a device ID or a screen ID.')
+        }
+
+        const pair = await (deviceId === undefined ? pairForScreen(ctx, id) : pairForDevice(ctx, id))
         if (pair) {
             await ctx.db.delete('companionPairs', pair._id)
         }
     }
 })
 
-function pairForDevice(ctx: QueryCtx, deviceId: string) {
+export function pairForDevice(ctx: QueryCtx, deviceId: string) {
     return ctx.db
         .query('companionPairs')
         .withIndex('by_device', (q) => q.eq('deviceId', deviceId))
+        .unique()
+}
+
+export function pairForScreen(ctx: QueryCtx, screenId: string) {
+    return ctx.db
+        .query('companionPairs')
+        .withIndex('by_screen', (q) => q.eq('screenId', screenId))
         .unique()
 }

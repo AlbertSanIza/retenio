@@ -8,8 +8,9 @@
  * @module
  */
 
-import type * as device from "../device.js";
-import type * as screen from "../screen.js";
+import type * as get from "../get.js";
+import type * as session from "../session.js";
+import type * as update from "../update.js";
 
 import type {
   ApiFromModules,
@@ -18,8 +19,9 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
-  device: typeof device;
-  screen: typeof screen;
+  get: typeof get;
+  session: typeof session;
+  update: typeof update;
 }>;
 
 /**

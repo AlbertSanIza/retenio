@@ -25,18 +25,18 @@ export async function POST(request: Request) {
         const message = input.data
         switch (message.type) {
             case 'pair':
-                await convex.mutation(api.device.pair, {
+                await convex.mutation(api.session.pair, {
                     deviceId,
                     screenId: message.screenId,
                     theme: message.theme
                 })
                 return Response.json({ paired: true })
             case 'theme': {
-                const paired = await convex.mutation(api.device.syncTheme, { deviceId, theme: message.theme })
+                const paired = await convex.mutation(api.update.theme, { deviceId, theme: message.theme })
                 return Response.json({ paired })
             }
             case 'disconnect':
-                await convex.mutation(api.device.unpair, { deviceId })
+                await convex.mutation(api.session.unpair, { deviceId })
                 return Response.json({ paired: false })
         }
     } catch {
