@@ -17,7 +17,9 @@ export function retainFragments(current: Fragment[], incoming: Fragment[]) {
     const fragments = [...current]
     const ids = new Set(current.map(({ id }) => id))
     for (const { id, caption } of incoming) {
-        if (ids.has(id)) continue
+        if (ids.has(id)) {
+            continue
+        }
         ids.add(id)
         fragments.push({ id, caption: { ...caption, text: caption.text.slice(0, 256) } })
     }

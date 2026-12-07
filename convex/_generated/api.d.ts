@@ -11,8 +11,10 @@
 import type * as companion from "../companion.js";
 import type * as companionAccess from "../companionAccess.js";
 import type * as companionTypes from "../companionTypes.js";
+import type * as get from "../get.js";
 import type * as presence from "../presence.js";
-import type * as tasks from "../tasks.js";
+import type * as session from "../session.js";
+import type * as update from "../update.js";
 
 import type {
   ApiFromModules,
@@ -24,8 +26,10 @@ declare const fullApi: ApiFromModules<{
   companion: typeof companion;
   companionAccess: typeof companionAccess;
   companionTypes: typeof companionTypes;
+  get: typeof get;
   presence: typeof presence;
-  tasks: typeof tasks;
+  session: typeof session;
+  update: typeof update;
 }>;
 
 /**

@@ -23,23 +23,35 @@ export class Presenter {
     ) {}
 
     restore(snapshot: { presentation?: Presentation; fragments: Fragment[] } | null) {
-        if (!this.active) return
+        if (!this.active) {
+            return
+        }
         const current = snapshot?.presentation
         this.current = current
         this.history = retainFragments(snapshot?.fragments ?? [], this.history)
         this.reviewedCallerAt = current?.through ?? -1
         this.callerAt = Math.max(this.callerAt, ...this.history.filter(({ caption }) => caption.speaker === 'user').map(({ caption }) => caption.end))
         this.ready = true
-        if (current?.card?.kind === 'images' && current.card.images === undefined) this.search(current.through, current.card.title)
-        if (this.history.length) this.schedule()
+        if (current?.card?.kind === 'images' && current.card.images === undefined) {
+            this.search(current.through, current.card.title)
+        }
+        if (this.history.length) {
+            this.schedule()
+        }
     }
 
     receive(fragment: Fragment) {
-        if (!this.active || this.history.some(({ id }) => id === fragment.id)) return
+        if (!this.active || this.history.some(({ id }) => id === fragment.id)) {
+            return
+        }
         this.history = retainFragments(this.history, [fragment])
         this.revision++
-        if (fragment.caption.speaker === 'user') this.callerAt = Math.max(this.callerAt, fragment.caption.end)
-        if (this.ready) this.schedule()
+        if (fragment.caption.speaker === 'user') {
+            this.callerAt = Math.max(this.callerAt, fragment.caption.end)
+        }
+        if (this.ready) {
+            this.schedule()
+        }
     }
 
     stop() {
@@ -60,11 +72,15 @@ export class Presenter {
     }
 
     private async project() {
-        if (!this.active || this.projection || this.projectedRevision === this.revision) return
+        if (!this.active || this.projection || this.projectedRevision === this.revision) {
+            return
+        }
         const turns = captionTurns(this.history)
             .slice(-8)
             .map((turn) => ({ ...turn, text: turn.text.slice(-1000) }))
-        if (!turns.length) return
+        if (!turns.length) {
+            return
+        }
         const revision = this.revision
         const callerAt = this.callerAt
         const controller = new AbortController()
@@ -72,7 +88,9 @@ export class Presenter {
         this.projectedRevision = revision
         try {
             const action = await projectDisplay(this.apiKey, turns, this.current, AbortSignal.any([controller.signal, AbortSignal.timeout(7000)]))
-            if (!this.active || !action || this.callerAt > callerAt) return
+            if (!this.active || !action || this.callerAt > callerAt) {
+                return
+            }
             this.reviewedCallerAt = callerAt
             const display = applyDisplayAction(this.current, action, turns)
             if (display) {
@@ -80,14 +98,18 @@ export class Presenter {
                 this.result = undefined
                 this.current = display
                 this.publish(display)
-                if (display.card?.kind === 'images') this.search(display.through, display.card.title)
+                if (display.card?.kind === 'images') {
+                    this.search(display.through, display.card.title)
+                }
             }
             this.publishResult()
         } catch {
             // Voice, captions, and citations continue while a display update is unavailable.
         } finally {
             this.projection = undefined
-            if (this.active && this.revision !== revision) this.schedule()
+            if (this.active && this.revision !== revision) {
+                this.schedule()
+            }
         }
     }
 
@@ -95,7 +117,9 @@ export class Presenter {
         const controller = new AbortController()
         this.lookup = controller
         void findVisualReferences(this.apiKey, title, controller.signal).then((images) => {
-            if (!this.active || controller.signal.aborted) return
+            if (!this.active || controller.signal.aborted) {
+                return
+            }
             this.result = { through, images }
             this.publishResult()
         })
@@ -104,7 +128,9 @@ export class Presenter {
     private publishResult() {
         const result = this.result
         const current = this.current
-        if (!result || !current || current.card?.kind !== 'images' || result.through !== current.through || this.callerAt > this.reviewedCallerAt) return
+        if (!result || !current || current.card?.kind !== 'images' || result.through !== current.through || this.callerAt > this.reviewedCallerAt) {
+            return
+        }
         this.current = { ...current, card: { ...current.card, images: result.images } }
         this.result = undefined
         this.publish(this.current)
