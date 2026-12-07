@@ -1,7 +1,7 @@
 import { defineSchema, defineTable } from 'convex/server'
 import { v } from 'convex/values'
 
-export const THEME = v.union(v.literal('evergreen'), v.literal('midnight'), v.literal('plum'))
+export const THEME = v.union(v.literal('Evergreen'), v.literal('Midnight'), v.literal('Plum'))
 
 export default defineSchema({
     companionPairs: defineTable({
