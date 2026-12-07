@@ -18,12 +18,7 @@ test('configures voice hang-up for a standard session offer', async () => {
         expect(session.delegation.responses.tools.map((tool: { type: string }) => tool.type)).toEqual(['web_search', 'mcp', 'function'])
         expect(session.delegation.responses.tools[2].name).toBe('end_call')
         expect(session.delegation.acknowledgement_delay_ms).toBe(800)
-        expect(session.client.data_channel.allowed_client_events).toEqual([
-            'session.close',
-            'session.thinking.append',
-            'response.item.create',
-            'response.create'
-        ])
+        expect(session.client.data_channel.allowed_client_events).toEqual(['session.close', 'session.thinking.append', 'response.item.create'])
     } finally {
         fetch.mockRestore()
     }
