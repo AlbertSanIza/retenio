@@ -1,7 +1,5 @@
-export const pairingPrefix = 'retenio:companion:'
 export const tokenPattern = /^[a-f0-9]{64}$/
 export const sessionPattern = /^[A-Za-z0-9_-]{1,256}$/
-export const pairingLifetime = 5 * 60_000
 export const callLifetime = 2 * 60 * 60_000 + 60_000
 
 export type Caption = {
