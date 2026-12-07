@@ -47,9 +47,7 @@ final class SystemCall: NSObject, @preconcurrency CXProviderDelegate {
                         self.onEnd?()
                         return
                     }
-                    self.activation?.resume(throwing: error)
-                    self.activation = nil
-                    self.finish(reason: .failed)
+                    self.finish(reason: .failed, activationError: error)
                 }
             }
         }
@@ -84,11 +82,9 @@ final class SystemCall: NSObject, @preconcurrency CXProviderDelegate {
         }
     }
 
-    func finish(reason: CXCallEndedReason) {
+    func finish(reason: CXCallEndedReason, activationError: any Error = CancellationError()) {
         guard let id else { return }
-        self.id = nil
-        activation?.resume(throwing: CancellationError())
-        activation = nil
+        clearCall(activationError: activationError)
         provider.reportCall(with: id, endedAt: .now, reason: reason)
     }
 
@@ -110,9 +106,7 @@ final class SystemCall: NSObject, @preconcurrency CXProviderDelegate {
             try prepareAudio()
         } catch {
             action.fail()
-            activation?.resume(throwing: error)
-            activation = nil
-            finish(reason: .failed)
+            finish(reason: .failed, activationError: error)
             return
         }
 
@@ -133,9 +127,7 @@ final class SystemCall: NSObject, @preconcurrency CXProviderDelegate {
             action.fail()
             return
         }
-        id = nil
-        activation?.resume(throwing: CancellationError())
-        activation = nil
+        clearCall()
         onEnd?()
         action.fulfill()
     }
@@ -174,6 +166,12 @@ final class SystemCall: NSObject, @preconcurrency CXProviderDelegate {
     func provider(_ provider: CXProvider, timedOutPerforming action: CXAction) {
         guard let action = action as? CXCallAction, action.callUUID == id else { return }
         fail()
+    }
+
+    private func clearCall(activationError: any Error = CancellationError()) {
+        id = nil
+        activation?.resume(throwing: activationError)
+        activation = nil
     }
 
     private func fail() {

@@ -4,7 +4,18 @@ import Foundation
 import os
 
 @MainActor
-final class VoiceSession: NSObject {
+protocol VoiceConnection: AnyObject {
+    var onEvent: ((VoiceSession.Event) -> Void)? { get set }
+    var onDisconnect: (() -> Void)? { get set }
+    func connect(voice: ConversationVoice) async throws
+    func setMuted(_ muted: Bool)
+    func requestClose() -> Bool
+    func disconnect()
+    func audioLevels() async -> (input: Float, output: Float)
+}
+
+@MainActor
+final class VoiceSession: NSObject, VoiceConnection {
     private nonisolated static let logger = Logger(subsystem: "com.albertsaniza.retenio", category: "VoiceSession")
     private static let factory: RTCPeerConnectionFactory = {
         RTCInitializeSSL()
@@ -172,19 +183,20 @@ enum VoiceError: LocalizedError {
     }
 }
 
-private struct Backend {
+struct Backend {
     #if targetEnvironment(simulator)
         private let url = URL(string: "http://localhost:3000/api")!
     #else
         private let url = URL(string: "https://www.retenio.app/api")!
     #endif
+    var load: (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }
 
     func answer(for sdp: String, voice: ConversationVoice) async throws -> String {
         var request = URLRequest(url: url, timeoutInterval: 20)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(["sdp": sdp, "voice": voice.rawValue])
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await load(request)
         struct Answer: Decodable { let sdp: String }
         struct Failure: Decodable { let error: String }
         guard let response = response as? HTTPURLResponse, response.statusCode == 201 else {

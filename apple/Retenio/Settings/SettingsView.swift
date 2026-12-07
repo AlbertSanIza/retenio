@@ -87,6 +87,7 @@ struct SettingsView: View {
         }
         .buttonStyle(.plain)
         .accessibilityValue(settings.voice.title)
+        .accessibilityIdentifier("voice-options")
         .popover(isPresented: $showsVoiceOptions) {
             List {
                 Picker(

@@ -72,7 +72,3 @@ struct CallBackgroundMesh: View {
         }
     }
 }
-
-#Preview("Background") {
-    CallBackground()
-}

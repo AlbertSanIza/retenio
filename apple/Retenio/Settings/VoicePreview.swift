@@ -3,7 +3,7 @@ import Observation
 
 @MainActor @Observable
 final class VoicePreview: NSObject, AVAudioPlayerDelegate {
-    @ObservationIgnored private var player: AVAudioPlayer?
+    @ObservationIgnored private(set) var player: AVAudioPlayer?
     @ObservationIgnored private var transition: Task<Void, Never>?
     @ObservationIgnored private var requestID = UUID()
     private(set) var failed = false
