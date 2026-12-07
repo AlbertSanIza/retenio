@@ -2,8 +2,6 @@ import SwiftUI
 
 /// Shared palette follows the selected appearance; action colors stay consistent.
 enum RetenioTheme {
-    static var backgroundTop: Color { AppSettings.shared.theme.backgroundTop }
-    static var backgroundBottom: Color { AppSettings.shared.theme.backgroundBottom }
     static var accent: Color { AppSettings.shared.theme.accent }
     static let inputVoice = Color(red: 1.0, green: 0.77, blue: 0.60)
     static let call = Color(red: 0.08, green: 0.60, blue: 0.32)
@@ -48,6 +46,16 @@ extension AppTheme {
         case .evergreen: Color(red: 0.01, green: 0.12, blue: 0.11)
         case .midnight: Color(red: 0.02, green: 0.05, blue: 0.13)
         case .plum: Color(red: 0.10, green: 0.03, blue: 0.13)
+        }
+    }
+    var backgroundFlow: (ribbon: Color, highlight: Color) {
+        switch self {
+        case .evergreen:
+            (Color(red: 0.02, green: 0.43, blue: 0.43), Color(red: 0.13, green: 0.61, blue: 0.54))
+        case .midnight:
+            (Color(red: 0.15, green: 0.28, blue: 0.62), Color(red: 0.24, green: 0.48, blue: 0.71))
+        case .plum:
+            (Color(red: 0.52, green: 0.15, blue: 0.43), Color(red: 0.74, green: 0.33, blue: 0.36))
         }
     }
     var accent: Color {
