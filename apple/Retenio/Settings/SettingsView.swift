@@ -5,6 +5,7 @@ struct SettingsView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var showsVoiceOptions = false
     let voicePreview: VoicePreview
+    var canPlayVoicePreview: () -> Bool = { true }
 
     var body: some View {
         NavigationStack {
@@ -103,7 +104,9 @@ struct SettingsView: View {
             .frame(idealWidth: 240, idealHeight: 520)
             .presentationCompactAdaptation(.popover)
         }
-        .onChange(of: settings.voice) { _, voice in voicePreview.play(voice) }
+        .onChange(of: settings.voice) { _, voice in
+            if canPlayVoicePreview() { voicePreview.play(voice) }
+        }
     }
 }
 

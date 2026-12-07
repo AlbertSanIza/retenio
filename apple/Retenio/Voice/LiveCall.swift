@@ -16,7 +16,7 @@ final class LiveCall {
     private(set) var level: Float = 0
     private(set) var startedAt: Date?
     var errorMessage: String?
-    var isPresentingCall: Bool { phase != .idle }
+    var isPresentingCall: Bool { phase == .connecting || phase == .connected }
     var isSpeaking: Bool { level > 0.07 }
 
     let voicePreview = VoicePreview()
@@ -105,6 +105,7 @@ final class LiveCall {
         let wasConnected = phase == .connected
         phase = .ending
         startup?.cancel()
+        meter?.cancel()
         deadline?.cancel()
         session?.setMuted(true)
         if wasConnected, session?.requestClose() == true {
@@ -169,7 +170,7 @@ final class LiveCall {
         case "error":
             fail("GPT Live reported a voice session error.")
         case "session.input_transcript.delta", "session.output_transcript.delta":
-            activity.receive(event)
+            if isPresentingCall { activity.receive(event) }
         case "session.paused", "session.resumed", "session.delegation.created", "response.event":
             guard phase == .connected else { return }
             work.receive(event)

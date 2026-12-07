@@ -36,7 +36,7 @@ struct CallControlGroup<Content: View, Primary: View>: View {
             }
             .frame(width: rowWidth)
             .frame(maxWidth: .infinity)
-            .animation(reduceMotion ? nil : .smooth(duration: 0.45), value: connected)
+            .animation(reduceMotion ? nil : .smooth(duration: connected ? 0.45 : 0.24), value: connected)
         }
         .frame(height: controlSize == .small ? 64 : 90)
     }
@@ -84,7 +84,7 @@ struct CallToggleButton: View {
         .buttonBorderShape(.capsule)
         .frame(width: needsPermission ? expandedWidth : diameter, height: diameter)
         .animation(reduceMotion ? nil : .smooth(duration: 0.45), value: needsPermission)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: active)
+        .animation(reduceMotion ? nil : .smooth(duration: active ? 0.4 : 0.24), value: active)
         .disabled(disabled)
         .accessibilityLabel(permissionTitle ?? (active ? "End call" : "Start call"))
         .accessibilityIdentifier("call-toggle")

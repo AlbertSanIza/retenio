@@ -39,8 +39,6 @@ struct CallDetails: View {
     }
 
     private var title: String? {
-        if call.phase == .connecting { return "Connecting…" }
-        if call.phase == .ending { return "See you next time" }
-        return call.isMuted ? "Microphone muted" : nil
+        call.isMuted ? "Microphone muted" : nil
     }
 }
