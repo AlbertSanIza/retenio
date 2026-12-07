@@ -8,6 +8,7 @@ protocol VoiceConnection: AnyObject {
     var onEvent: ((VoiceSession.Event) -> Void)? { get set }
     var onDisconnect: (() -> Void)? { get set }
     func connect(voice: ConversationVoice) async throws
+    func resolveVoiceHangup(callIDs: [String], accepted: Bool) -> Bool
     func setMuted(_ muted: Bool)
     func requestClose() -> Bool
     func disconnect()
@@ -40,6 +41,8 @@ final class VoiceSession: NSObject, VoiceConnection {
                 let type: String?
                 let status: String?
                 let server_label: String?
+                let name: String?
+                let call_id: String?
             }
 
             struct Response: Decodable {
@@ -52,6 +55,10 @@ final class VoiceSession: NSObject, VoiceConnection {
             let response: Response?
         }
 
+        struct ServerError: Decodable {
+            let client_event_id: String?
+        }
+
         let type: String
         let delta: String?
         let start_ms: Double?
@@ -59,6 +66,8 @@ final class VoiceSession: NSObject, VoiceConnection {
         let delegation: Delegation?
         let delegation_id: String?
         let event: ResponseEvent?
+        let offset_ms: Double?
+        let error: ServerError?
     }
 
     func connect(voice: ConversationVoice) async throws {
@@ -106,8 +115,31 @@ final class VoiceSession: NSObject, VoiceConnection {
     }
 
     func requestClose() -> Bool {
+        send(Data(#"{"type":"session.close"}"#.utf8))
+    }
+
+    func resolveVoiceHangup(callIDs: [String], accepted: Bool) -> Bool {
+        struct Result: Encodable {
+            struct Item: Encodable {
+                let type = "function_call_output"
+                let call_id: String
+                let output: String
+            }
+            let type = "response.item.create"
+            let event_id = "voice-hangup-\(UUID())"
+            let item: Item
+        }
+        let output = accepted ? "Say one brief farewell. The app will then end the call." : "Keep the call open and listen to the caller."
+        for id in callIDs {
+            let result = Result(item: .init(call_id: id, output: output))
+            guard let data = try? JSONEncoder().encode(result), send(data) else { return false }
+        }
+        return send(Data(#"{"type":"response.create","event_id":"voice-hangup-\#(UUID())"}"#.utf8))
+    }
+
+    private func send(_ data: Data) -> Bool {
         guard let events, events.readyState == .open else { return false }
-        return events.sendData(RTCDataBuffer(data: Data(#"{"type":"session.close"}"#.utf8), isBinary: false))
+        return events.sendData(RTCDataBuffer(data: data, isBinary: false))
     }
 
     func disconnect() {
@@ -192,10 +224,15 @@ struct Backend {
     var load: (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }
 
     func answer(for sdp: String, voice: ConversationVoice) async throws -> String {
+        struct Offer: Encodable {
+            let sdp: String
+            let voice: String
+            let supportsVoiceHangup = true
+        }
         var request = URLRequest(url: url, timeoutInterval: 20)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(["sdp": sdp, "voice": voice.rawValue])
+        request.httpBody = try JSONEncoder().encode(Offer(sdp: sdp, voice: voice.rawValue))
         let (data, response) = try await load(request)
         struct Answer: Decodable { let sdp: String }
         struct Failure: Decodable { let error: String }

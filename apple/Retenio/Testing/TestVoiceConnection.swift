@@ -3,13 +3,14 @@
 
     /// Feeds representative server events through the normal call controller during UI tests.
     final class TestVoiceConnection: VoiceConnection {
-        enum Scenario: String { case conversation, connecting, rejected, disconnected }
+        enum Scenario: String { case conversation, connecting, rejected, disconnected, farewell }
 
         var onEvent: ((VoiceSession.Event) -> Void)?
         var onDisconnect: (() -> Void)?
         let scenario: Scenario
         private var close: Task<Void, Never>?
         private var muted = false
+        private var farewellStartedAt: ContinuousClock.Instant?
 
         init(scenario: Scenario) { self.scenario = scenario }
 
@@ -26,6 +27,15 @@
                 onDisconnect?()
                 return
             }
+            if scenario == .farewell {
+                emit(#"{"type":"session.input_transcript.delta","delta":"Goodbye!","start_ms":500,"end_ms":900}"#)
+                emit(#"{"type":"session.delegation.created","offset_ms":1000,"delegation":{"id":"farewell","target":"responses"}}"#)
+                emit(
+                    #"{"type":"response.event","delegation_id":"farewell","event":{"type":"response.output_item.done","item":{"id":"tool","type":"function_call","name":"end_call","call_id":"end-1"}}}"#
+                )
+                emit(#"{"type":"response.event","delegation_id":"farewell","event":{"type":"response.completed"}}"#)
+                return
+            }
             emit(#"{"type":"session.delegation.created","delegation":{"id":"search","target":"responses","response_id":"response-1"}}"#)
             emit(#"{"type":"response.event","delegation_id":"search","event":{"type":"response.web_search_call.searching","item_id":"item-1"}}"#)
             emit(#"{"type":"session.input_transcript.delta","delta":"How can I practice?","start_ms":0,"end_ms":500}"#)
@@ -33,6 +43,13 @@
         }
 
         func setMuted(_ muted: Bool) { self.muted = muted }
+
+        func resolveVoiceHangup(callIDs: [String], accepted: Bool) -> Bool {
+            guard scenario == .farewell, callIDs == ["end-1"], accepted else { return false }
+            farewellStartedAt = .now
+            emit(#"{"type":"session.output_transcript.delta","delta":"Bye for now!","start_ms":1200,"end_ms":1800}"#)
+            return true
+        }
 
         func requestClose() -> Bool {
             close = Task {
@@ -48,7 +65,10 @@
             onDisconnect = nil
         }
 
-        func audioLevels() async -> (input: Float, output: Float) { (muted ? 0 : 0.4, 0.5) }
+        func audioLevels() async -> (input: Float, output: Float) {
+            let speaking = scenario != .farewell || farewellStartedAt.map { $0.duration(to: .now) < .milliseconds(2500) } == true
+            return (muted ? 0 : 0.4, speaking ? 0.5 : 0)
+        }
 
         private func emit(_ json: String) {
             onEvent?(try! JSONDecoder().decode(VoiceSession.Event.self, from: Data(json.utf8)))

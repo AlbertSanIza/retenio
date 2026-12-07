@@ -90,6 +90,7 @@
             var closeRequests = 0
 
             func connect(voice: ConversationVoice) async throws { self.voice = voice }
+            func resolveVoiceHangup(callIDs: [String], accepted: Bool) -> Bool { true }
             func setMuted(_ muted: Bool) { self.muted = muted }
             func requestClose() -> Bool {
                 closeRequests += 1

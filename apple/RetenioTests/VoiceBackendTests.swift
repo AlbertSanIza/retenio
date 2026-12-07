@@ -4,13 +4,21 @@ import Testing
 @testable import Retenio
 
 @MainActor struct VoiceBackendTests {
-    @Test func sendsOfferAndSelectedVoiceAndReadsAnswer() async throws {
+    @Test func sendsOfferAndSupportedFeaturesAndReadsAnswer() async throws {
         let backend = Backend { request in
             #expect(request.url?.path == "/api")
             #expect(request.httpMethod == "POST")
             #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
             let body = try #require(request.httpBody)
-            #expect(try JSONDecoder().decode([String: String].self, from: body) == ["sdp": "sample offer", "voice": "cedar"])
+            struct Offer: Decodable {
+                let sdp: String
+                let voice: String
+                let supportsVoiceHangup: Bool
+            }
+            let offer = try JSONDecoder().decode(Offer.self, from: body)
+            #expect(offer.sdp == "sample offer")
+            #expect(offer.voice == "cedar")
+            #expect(offer.supportsVoiceHangup)
             return try reply(to: request, status: 201, body: #"{"sdp":"sample answer"}"#)
         }
         #expect(try await backend.answer(for: "sample offer", voice: .cedar) == "sample answer")

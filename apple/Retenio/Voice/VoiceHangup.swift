@@ -1,0 +1,84 @@
+import Foundation
+
+/// A delegated hang-up stays provisional until the farewell has played.
+struct VoiceHangup {
+    struct Resolution {
+        let callIDs: [String]
+        let accepted: Bool
+    }
+
+    private struct Farewell {
+        let requestedAt: ContinuousClock.Instant
+        let inputEndMS: Double
+        var lastAudibleAt: ContinuousClock.Instant?
+    }
+
+    private var offsets: [String: Double] = [:]
+    private var calls: [String: [String]] = [:]
+    private var seenCalls: Set<String> = []
+    private var latestSpeechStart: Double?
+    private var inputEndMS = 0.0
+    private var farewell: Farewell?
+
+    mutating func receive(_ event: VoiceSession.Event, at now: ContinuousClock.Instant = .now) -> Resolution? {
+        switch event.type {
+        case "session.input_transcript.delta":
+            if let start = event.start_ms, let text = event.delta, text.unicodeScalars.contains(where: CharacterSet.letters.contains) {
+                latestSpeechStart = max(latestSpeechStart ?? start, start)
+                inputEndMS = max(inputEndMS, event.end_ms ?? start)
+                if let farewell, start >= farewell.inputEndMS + 300 { cancel() }
+            }
+        case "session.delegation.created":
+            if let delegation = event.delegation, delegation.target == "responses" {
+                offsets[delegation.id] = event.offset_ms
+            }
+        case "response.event":
+            if let response = event.event, let id = event.delegation_id {
+                return receive(response, id: id, at: now)
+            }
+        default:
+            break
+        }
+        return nil
+    }
+
+    private mutating func receive(_ response: VoiceSession.Event.ResponseEvent, id: String, at now: ContinuousClock.Instant) -> Resolution? {
+        switch response.type {
+        case "response.output_item.done":
+            if let item = response.item, item.type == "function_call", item.name == "end_call",
+                item.status != "incomplete", let callID = item.call_id, seenCalls.insert(callID).inserted
+            {
+                calls[id, default: []].append(callID)
+            }
+        case "response.completed", "response.failed", "response.incomplete", "error":
+            let offset = offsets.removeValue(forKey: id)
+            let callIDs = calls.removeValue(forKey: id)
+            guard response.type == "response.completed", let callIDs else { return nil }
+            // A delayed result can arrive after the caller has already moved on.
+            let accepted = offset.map { (latestSpeechStart ?? -.infinity) < $0 } ?? false
+            if accepted, farewell == nil {
+                farewell = Farewell(requestedAt: now, inputEndMS: inputEndMS)
+            }
+            return Resolution(callIDs: callIDs, accepted: accepted)
+        default:
+            break
+        }
+        return nil
+    }
+
+    mutating func shouldEnd(outputLevel: Float, at now: ContinuousClock.Instant = .now) -> Bool {
+        guard var farewell else { return false }
+        if outputLevel.isFinite, outputLevel > 0.07 {
+            farewell.lastAudibleAt = now
+            self.farewell = farewell
+            return false
+        }
+        let elapsed = farewell.requestedAt.duration(to: now)
+        if let lastAudibleAt = farewell.lastAudibleAt {
+            return elapsed >= .seconds(1) && lastAudibleAt.duration(to: now) >= .milliseconds(850)
+        }
+        return elapsed >= .seconds(8)
+    }
+
+    mutating func cancel() { farewell = nil }
+}
