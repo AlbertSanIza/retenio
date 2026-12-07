@@ -1,8 +1,8 @@
 import { v } from 'convex/values'
 
 import { mutation } from './_generated/server'
+import { pairForDevice } from './get'
 import { THEME } from './schema'
-import { pairForDevice } from './session'
 
 export const theme = mutation({
     args: { deviceId: v.string(), theme: THEME },
