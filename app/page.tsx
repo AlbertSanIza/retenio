@@ -11,7 +11,7 @@ export default async function HomePage() {
     const screenId = savedScreenId ?? (await randomBytesAsync(32)).toString('hex')
 
     return (
-        <div className="absolute inset-0 overflow-hidden">
+        <div className="fixed inset-0 overflow-hidden">
             <WebCompanion screenId={screenId} saveScreenId={!savedScreenId} />
         </div>
     )

@@ -12,6 +12,7 @@ const offerSchema = z.object({
 })
 
 const liveInstructions = readFileSync(join(process.cwd(), 'app/api/voice/prompts/conversation.md'), 'utf8').trim()
+
 const backendInstructions = readFileSync(join(process.cwd(), 'app/api/voice/prompts/delegation.md'), 'utf8').trim()
 
 export async function POST(request: Request) {
