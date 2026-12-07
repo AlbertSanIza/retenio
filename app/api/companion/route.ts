@@ -1,4 +1,5 @@
 import { api } from '@/convex/_generated/api'
+import { buildDisplaySpec } from '@/lib/companion/display-spec'
 import { Presenter } from '@/lib/companion/presenter'
 import { readCaption } from '@/lib/companion/protocol'
 import { companionBackend, readCallTicket } from '@/lib/companion/server'
@@ -70,7 +71,7 @@ export async function GET(request: NextRequest) {
                 }
             }
             const publish = (data: unknown) => write(`data: ${JSON.stringify(data)}\n\n`)
-            const presenter = new Presenter(apiKey, (presentation) => publish({ presentation }))
+            const presenter = new Presenter(apiKey, (presentation) => publish({ display: buildDisplaySpec(presentation) }))
             const heartbeat = setInterval(() => write(': heartbeat\n\n'), 20_000)
             const unsubscribe = client.onUpdate(
                 api.companion.streamCall,

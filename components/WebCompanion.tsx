@@ -1,15 +1,15 @@
 'use client'
 
+import type { Spec } from '@json-render/core'
 import { cn } from 'cn'
 import { useMutation, useQuery } from 'convex/react'
-import Image from 'next/image'
 import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useRef, useState } from 'react'
 
+import { CompanionDisplay } from '@/components/CompanionDisplay'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { api } from '@/convex/_generated/api'
-import type { Presentation, StudyCard, VisualReference } from '@/lib/companion/presentation'
 import { captionTurns, retainFragments, type Caption, type Fragment } from '@/lib/companion/protocol'
 import { retainSources, type Source } from '@/lib/companion/sources'
 
@@ -81,12 +81,12 @@ export function WebCompanion({ screenId, saveScreenId }: { screenId: string; sav
 function LiveCompanion({ startedAt, onEnd }: { startedAt: number; onEnd: (startedAt: number) => void }) {
     const [fragments, setFragments] = useState<Fragment[]>([])
     const [sources, setSources] = useState<Source[]>([])
-    const [card, setCard] = useState<StudyCard | null>(null)
+    const [display, setDisplay] = useState<Spec | null>(null)
 
     useEffect(() => {
         const stream = new EventSource(`/api/companion?call=${startedAt}`)
         stream.onmessage = ({ data }) => {
-            const update = JSON.parse(data) as { fragment?: Fragment; sources?: Source[]; presentation?: Presentation }
+            const update = JSON.parse(data) as { fragment?: Fragment; sources?: Source[]; display?: Spec | null }
             if (update.fragment) {
                 const fragment = update.fragment
                 setFragments((current) => retainFragments(current, [fragment]))
@@ -95,8 +95,8 @@ function LiveCompanion({ startedAt, onEnd }: { startedAt: number; onEnd: (starte
                 const sources = update.sources
                 setSources((current) => retainSources(current, sources))
             }
-            if (update.presentation) {
-                setCard(update.presentation.card)
+            if (update.display !== undefined) {
+                setDisplay(update.display)
             }
         }
         stream.addEventListener('ended', () => {
@@ -111,125 +111,19 @@ function LiveCompanion({ startedAt, onEnd }: { startedAt: number; onEnd: (starte
             <div
                 className={cn(
                     'grid w-full gap-8',
-                    card
+                    display
                         ? 'min-[740px]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]'
                         : sources.length
                           ? 'min-[740px]:grid-cols-[minmax(0,2.5fr)_minmax(12rem,1fr)]'
                           : 'mx-auto max-w-184'
                 )}
             >
-                {card && <VisualCard card={card} />}
-                <div className={card ? 'grid min-w-0 gap-7' : 'contents'}>
-                    <Transcript captions={captionTurns(fragments)} compact={!!card} />
+                {display && <CompanionDisplay spec={display} />}
+                <div className={display ? 'grid min-w-0 gap-7' : 'contents'}>
+                    <Transcript captions={captionTurns(fragments)} compact={!!display} />
                     {!!sources.length && <CallSources sources={sources} />}
                 </div>
             </div>
-        </div>
-    )
-}
-
-function VisualCard({ card }: { card: StudyCard }) {
-    const titleId = { quiz: 'study-question', options: 'spoken-options', images: 'visual-reference' }[card.kind]
-    const title = card.kind === 'quiz' ? card.question : card.title || 'Options'
-
-    return (
-        <section className="min-w-0 self-start" aria-labelledby={titleId}>
-            <Card className="wrap-anywhere ring-border [--card-spacing:clamp(1.15rem,4vw,2.5rem)]">
-                <CardHeader>
-                    {card.kind === 'quiz' && <p className="text-sm font-semibold text-primary">Practice question</p>}
-                    <h2 id={titleId} className="text-[clamp(1.8rem,4vw,2.75rem)] leading-tight font-semibold tracking-tight text-balance">
-                        {title}
-                    </h2>
-                </CardHeader>
-                <CardContent>
-                    {'choices' in card && card.choices.length > 0 && (
-                        <ul className="grid gap-2" aria-label={card.kind === 'quiz' ? 'Answer choices' : undefined}>
-                            {card.choices.map((choice) => (
-                                <li key={choice} className="rounded-lg border px-3.5 py-3 text-base/6">
-                                    {choice}
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                    {card.kind === 'quiz' && (
-                        <div className="mt-5 border-t pt-4 text-base" aria-live="polite">
-                            {card.answer || card.hint ? (
-                                <>
-                                    <p className="mb-2 text-sm font-semibold text-primary">{card.answer ? 'Answer' : 'Hint'}</p>
-                                    <p>{card.answer || card.hint}</p>
-                                </>
-                            ) : (
-                                <p className="text-sm text-muted-foreground">Waiting for your answer…</p>
-                            )}
-                        </div>
-                    )}
-                    {card.kind === 'images' &&
-                        (card.images?.length ? (
-                            <ReferenceImages key={card.title} images={card.images} />
-                        ) : (
-                            <p className="text-muted-foreground" role="status">
-                                {card.images ? 'No visual found.' : 'Looking for a visual…'}
-                            </p>
-                        ))}
-                </CardContent>
-            </Card>
-        </section>
-    )
-}
-
-function ReferenceImages({ images }: { images: VisualReference[] }) {
-    const [active, setActive] = useState(0)
-    const [failed, setFailed] = useState<string[]>([])
-    const image = images[active] ?? images[0]!
-    return (
-        <div>
-            <figure>
-                <div className="relative grid aspect-4/3 max-h-[58vh] place-items-center overflow-hidden rounded-lg bg-background p-3">
-                    {failed.includes(image.url) ? (
-                        <p className="text-muted-foreground">Image unavailable. You can open the source below.</p>
-                    ) : (
-                        <Image
-                            key={image.url}
-                            className="object-contain"
-                            src={image.url}
-                            alt={image.caption}
-                            fill
-                            loading="eager"
-                            unoptimized
-                            referrerPolicy="no-referrer"
-                            onError={() => {
-                                const unavailable = [...failed, image.url]
-                                setFailed(unavailable)
-                                const next = images.findIndex((option) => !unavailable.includes(option.url))
-                                if (next !== -1) {
-                                    setActive(next)
-                                }
-                            }}
-                        />
-                    )}
-                </div>
-                <figcaption className="mt-3">
-                    <p>{image.caption}</p>
-                    <a className="mt-1.5 inline-block text-primary underline underline-offset-4" href={image.source} target="_blank" rel="noopener noreferrer">
-                        {new URL(image.source).hostname}
-                    </a>
-                </figcaption>
-            </figure>
-            {images.length > 1 && (
-                <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Related visuals">
-                    {images.map((option, index) => (
-                        <Button
-                            key={option.url}
-                            variant="outline"
-                            className="h-11 aria-pressed:border-primary aria-pressed:text-primary dark:aria-pressed:border-primary"
-                            aria-pressed={image === option}
-                            onClick={() => setActive(index)}
-                        >
-                            Image {index + 1}
-                        </Button>
-                    ))}
-                </div>
-            )}
         </div>
     )
 }
