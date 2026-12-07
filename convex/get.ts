@@ -23,8 +23,11 @@ export const pair = query({
         if (!pair) {
             return null
         }
-        const device = await ctx.db.get('devices', pair.deviceId)
-        return device ? { screenId: pair.screenId, theme: device.theme } : null
+        const [device, active] = await Promise.all([ctx.db.get('devices', pair.deviceId), callForDevice(ctx, pair.deviceId)])
+        if (!device) {
+            return null
+        }
+        return { screenId: pair.screenId, theme: device.theme, callStartedAt: active && !active.ended ? active.issuedAt : null }
     }
 })
 
@@ -46,5 +49,12 @@ export function pairForScreen(ctx: QueryCtx, screenId: string) {
     return ctx.db
         .query('pairs')
         .withIndex('by_screen', (q) => q.eq('screenId', screenId))
+        .unique()
+}
+
+export function callForDevice(ctx: QueryCtx, deviceId: Id<'devices'>) {
+    return ctx.db
+        .query('companionCalls')
+        .withIndex('by_device', (q) => q.eq('deviceId', deviceId))
         .unique()
 }

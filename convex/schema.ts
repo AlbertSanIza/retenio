@@ -13,5 +13,11 @@ export default defineSchema({
         deviceId: v.id('devices')
     })
         .index('by_screen', ['screenId'])
-        .index('by_device', ['deviceId'])
+        .index('by_device', ['deviceId']),
+    companionCalls: defineTable({
+        deviceId: v.id('devices'),
+        sessionId: v.string(),
+        issuedAt: v.number(),
+        ended: v.boolean()
+    }).index('by_device', ['deviceId'])
 })
