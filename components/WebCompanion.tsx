@@ -43,8 +43,8 @@ export function WebCompanion() {
     )
     const [disconnecting, setDisconnecting] = useState(false)
     const [error, setError] = useState('')
-    const pairedTheme = useQuery(api.get.theme, screenId ? { screenId } : 'skip')
-    const theme = pairedTheme ?? 'Evergreen'
+    const pair = useQuery(api.get.pair, screenId ? { screenId } : 'skip')
+    const theme = pair?.theme ?? 'Evergreen'
     const pairingCode = screenId ? `retenio:companion:${screenId}` : undefined
 
     async function disconnect() {
@@ -100,7 +100,7 @@ export function WebCompanion() {
                 )}
             </div>
             <footer className="row-start-3 flex min-h-18 flex-wrap items-center justify-end gap-3 self-end">
-                {pairedTheme && (
+                {pair && (
                     <>
                         <p className="text-sm text-muted-foreground" role="status">
                             Connected to your iPhone
