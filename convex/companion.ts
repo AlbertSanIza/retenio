@@ -3,20 +3,6 @@ import { companionIdPattern } from '../lib/companion/protocol'
 import { mutation, query, type QueryCtx } from './_generated/server'
 import { companionTheme } from './schema'
 
-function pairForScreen(ctx: QueryCtx, screenId: string) {
-    return ctx.db
-        .query('companionPairs')
-        .withIndex('by_screen', (q) => q.eq('screenId', screenId))
-        .unique()
-}
-
-function pairForDevice(ctx: QueryCtx, deviceId: string) {
-    return ctx.db
-        .query('companionPairs')
-        .withIndex('by_device', (q) => q.eq('deviceId', deviceId))
-        .unique()
-}
-
 export const screen = query({
     args: { screenId: v.string() },
     handler: async (ctx, { screenId }) => (await pairForScreen(ctx, screenId))?.theme ?? null
@@ -50,7 +36,9 @@ export const unpairScreen = mutation({
     args: { screenId: v.string() },
     handler: async (ctx, { screenId }) => {
         const pair = await pairForScreen(ctx, screenId)
-        if (pair) await ctx.db.delete('companionPairs', pair._id)
+        if (pair) {
+            await ctx.db.delete('companionPairs', pair._id)
+        }
     }
 })
 
@@ -58,6 +46,22 @@ export const unpairDevice = mutation({
     args: { deviceId: v.string() },
     handler: async (ctx, { deviceId }) => {
         const pair = await pairForDevice(ctx, deviceId)
-        if (pair) await ctx.db.delete('companionPairs', pair._id)
+        if (pair) {
+            await ctx.db.delete('companionPairs', pair._id)
+        }
     }
 })
+
+function pairForScreen(ctx: QueryCtx, screenId: string) {
+    return ctx.db
+        .query('companionPairs')
+        .withIndex('by_screen', (q) => q.eq('screenId', screenId))
+        .unique()
+}
+
+function pairForDevice(ctx: QueryCtx, deviceId: string) {
+    return ctx.db
+        .query('companionPairs')
+        .withIndex('by_device', (q) => q.eq('deviceId', deviceId))
+        .unique()
+}
