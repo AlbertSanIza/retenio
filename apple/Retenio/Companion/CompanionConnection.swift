@@ -81,7 +81,7 @@ final class CompanionConnection {
         for attempt in 0..<3 {
             guard !Task.isCancelled else { return }
             do {
-                let data = try await backend.send(["type": "theme", "theme": theme.rawValue])
+                let data = try await backend.send(["type": "theme", "theme": theme.title])
                 let reply = try JSONDecoder().decode(CompanionBackend.Reply.self, from: data)
                 if !Task.isCancelled, change == connectionChange, !isUpdating {
                     isPaired = reply.paired
@@ -95,7 +95,7 @@ final class CompanionConnection {
 
     func pair(_ screenId: String, theme: AppTheme) async -> Bool {
         await changeConnection(
-            ["type": "pair", "screenId": screenId, "theme": theme.rawValue],
+            ["type": "pair", "screenId": screenId, "theme": theme.title],
             paired: true,
         )
     }
