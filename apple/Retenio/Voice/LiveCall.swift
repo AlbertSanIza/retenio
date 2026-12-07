@@ -23,7 +23,8 @@ final class LiveCall {
 
     let voicePreview = VoicePreview()
 
-    @ObservationIgnored private var session: VoiceSession?
+    private let makeConnection: @MainActor () -> any VoiceConnection
+    @ObservationIgnored private var session: (any VoiceConnection)?
     @ObservationIgnored private var startup: Task<Void, Never>?
     @ObservationIgnored private var meter: Task<Void, Never>?
     @ObservationIgnored private var deadline: Task<Void, Never>?
@@ -41,6 +42,10 @@ final class LiveCall {
         }
         return call
     }()
+
+    init(makeConnection: @escaping @MainActor () -> any VoiceConnection = { VoiceSession() }) {
+        self.makeConnection = makeConnection
+    }
 
     #if targetEnvironment(simulator)
         @ObservationIgnored private var simulatorAudioActive = false
@@ -75,7 +80,7 @@ final class LiveCall {
         errorMessage = nil
         captions = CallCaptions()
         prefersSpeaker = AppSettings.shared.startsCallsOnSpeaker
-        let connection = VoiceSession()
+        let connection = makeConnection()
         session = connection
         connection.onEvent = { [weak self] in self?.receive($0) }
         connection.onDisconnect = { [weak self] in
@@ -132,7 +137,7 @@ final class LiveCall {
     func toggleSpeaker() {
         guard phase == .connected else { return }
         let previousPreference = prefersSpeaker
-        prefersSpeaker = !audioOutputPorts.contains(.builtInSpeaker)
+        prefersSpeaker = !audioRoute.isSpeaker
         do {
             try setSpeakerOverride(prefersSpeaker && !isNearEar)
             refreshAudioRoute(applyPreference: false)
@@ -147,8 +152,8 @@ final class LiveCall {
         return device.isProximityMonitoringEnabled && device.proximityState
     }
 
-    private var audioOutputPorts: [AVAudioSession.Port] {
-        AVAudioSession.sharedInstance().currentRoute.outputs.map(\.portType)
+    private var audioRoute: CallAudioRoute {
+        CallAudioRoute(outputs: AVAudioSession.sharedInstance().currentRoute.outputs.map(\.portType))
     }
 
     private func startAudioRouting() {
@@ -169,22 +174,19 @@ final class LiveCall {
 
     private func refreshAudioRoute(applyPreference: Bool = true) {
         guard !audioRouteObservers.isEmpty else { return }
-        let outputs = audioOutputPorts
-        let usesBuiltInOutput = !outputs.isEmpty && outputs.allSatisfy { $0 == .builtInReceiver || $0 == .builtInSpeaker }
-        isSpeaker = outputs.contains(.builtInSpeaker)
+        let route = audioRoute
+        isSpeaker = route.isSpeaker
 
         let device = UIDevice.current
-        let shouldMonitor = device.userInterfaceIdiom == .phone && usesBuiltInOutput
+        let shouldMonitor = device.userInterfaceIdiom == .phone && route.isHandset
         if device.isProximityMonitoringEnabled != shouldMonitor {
             device.isProximityMonitoringEnabled = shouldMonitor
         }
 
         // Automatic switches are only for the handset's own outputs.
-        let nearEar = isNearEar
-        let speaker = prefersSpeaker && !nearEar
-        if usesBuiltInOutput, applyPreference || nearEar, isSpeaker != speaker {
+        if let speaker = route.override(preferredSpeaker: prefersSpeaker, nearEar: isNearEar, applyPreference: applyPreference) {
             try? setSpeakerOverride(speaker)
-            isSpeaker = audioOutputPorts.contains(.builtInSpeaker)
+            isSpeaker = audioRoute.isSpeaker
         }
     }
 
@@ -298,6 +300,18 @@ final class LiveCall {
         isMuted = false
         isSpeaker = false
         phase = .idle
+    }
+}
+
+struct CallAudioRoute {
+    let outputs: [AVAudioSession.Port]
+    var isSpeaker: Bool { outputs.contains(.builtInSpeaker) }
+    var isHandset: Bool { !outputs.isEmpty && outputs.allSatisfy { $0 == .builtInReceiver || $0 == .builtInSpeaker } }
+
+    func override(preferredSpeaker: Bool, nearEar: Bool, applyPreference: Bool) -> Bool? {
+        guard isHandset, applyPreference || nearEar else { return nil }
+        let speaker = preferredSpeaker && !nearEar
+        return speaker == isSpeaker ? nil : speaker
     }
 }
 

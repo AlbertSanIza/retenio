@@ -47,6 +47,7 @@ struct CallToggleButton: View {
     let disabled: Bool
     var permissionTitle: String? = nil
     var expandedWidth: CGFloat = 282
+    var title = "Start call"
     let action: () -> Void
     @Environment(\.controlSize) private var controlSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -59,22 +60,24 @@ struct CallToggleButton: View {
             action()
         } label: {
             Color.clear.overlay {
-                ZStack {
-                    Text(permissionTitle ?? "Allow Microphone")
+                if let permissionTitle {
+                    Text(permissionTitle)
                         .font(.headline)
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
                         .minimumScaleFactor(0.3)
                         .frame(width: max(0, expandedWidth - 40), height: diameter - 16)
-                        .opacity(needsPermission ? 1 : 0)
+                        .transition(.opacity)
+                } else {
                     Image(systemName: "phone.fill")
                         .font(.system(size: controlSize == .small ? 26 : 31, weight: .semibold))
                         .rotationEffect(.degrees(active ? 135 : 0))
-                        .opacity(needsPermission ? 0 : 1)
+                        .transition(.opacity)
                 }
-                .foregroundStyle(.white)
             }
+            .foregroundStyle(.white)
             .clipped()
+            .contentShape(.capsule)
             .accessibilityHidden(true)
         }
         .buttonStyle(
@@ -86,119 +89,70 @@ struct CallToggleButton: View {
         .animation(reduceMotion ? nil : .smooth(duration: 0.45), value: needsPermission)
         .animation(reduceMotion ? nil : .smooth(duration: active ? 0.4 : 0.24), value: active)
         .disabled(disabled)
-        .accessibilityLabel(permissionTitle ?? (active ? "End call" : "Start call"))
+        .accessibilityLabel(permissionTitle ?? title)
         .accessibilityIdentifier("call-toggle")
     }
 }
 
 struct CallControl: View {
-    var symbol: String
-    var title: String
+    enum Kind: String {
+        case audio = "Audio"
+        case mute = "Mute"
+        case settings = "Settings"
+    }
+
+    let kind: Kind
     var selected = false
-    var disabled = false
     var visible = true
-    var namespace: Namespace.ID? = nil
-    var action: () -> Void
+    let namespace: Namespace.ID
+    let action: () -> Void
     @Environment(\.controlSize) private var controlSize
-    @Namespace private var glassNamespace
+
+    private var symbol: String {
+        switch kind {
+        case .audio: "speaker.wave.2.fill"
+        case .mute: selected ? "mic.slash.fill" : "mic.fill"
+        case .settings: "gearshape"
+        }
+    }
 
     private var accessibilityValue: String {
-        switch title {
-        case "Audio": selected ? "Speaker" : "Default route"
-        case "Mute": selected ? "Muted" : "Microphone on"
-        default: ""
+        switch kind {
+        case .audio: selected ? "Speaker" : "Default route"
+        case .mute: selected ? "Muted" : "Microphone on"
+        case .settings: ""
         }
     }
 
     var body: some View {
-        let selectedColor: Color = title == "Mute" ? RetenioTheme.muted : .black
+        let selectedColor: Color = kind == .mute ? RetenioTheme.muted : .black
+        let size: CGFloat = controlSize == .small ? 48 : 70
         ZStack {
             if visible {
                 Button {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                     action()
                 } label: {
-                    Image(systemName: title == "Mute" ? (selected ? "mic.slash.fill" : "mic.fill") : symbol)
+                    Image(systemName: symbol)
                         .font(.system(size: controlSize == .small ? 22 : 26, weight: .medium))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .foregroundStyle(selected ? selectedColor : .white)
+                        .contentShape(.circle)
                 }
                 .buttonStyle(.glass(.clear.tint(selected ? RetenioTheme.selectedControl.opacity(RetenioTheme.selectedControlOpacity) : nil)))
                 .buttonBorderShape(.circle)
-                .glassEffectID(title, in: namespace ?? glassNamespace)
+                .frame(width: size, height: size)
+                .accessibilityLabel(kind.rawValue)
+                .accessibilityValue(accessibilityValue)
+                .accessibilityIdentifier("call-\(kind.rawValue.lowercased())")
+                .accessibilityActivationPoint(.center)
+                .glassEffectID(kind, in: namespace)
                 .glassEffectTransition(.matchedGeometry)
-                .disabled(disabled)
-                .accessibilityLabel(title)
-                .accessibilityValue(
-                    accessibilityValue
-                )
-                .accessibilityIdentifier("call-\(title.lowercased())")
             }
         }
         // Reserve the slot so the call button stays anchored as the glass appears and disappears.
-        .frame(width: controlSize == .small ? 48 : 70, height: controlSize == .small ? 48 : 70)
+        .frame(width: size, height: size)
         .allowsHitTesting(visible)
         .accessibilityHidden(!visible)
     }
-}
-
-#Preview("Call Button") {
-    @Previewable @State var active = false
-    VStack(spacing: 32) {
-        CallToggleButton(active: active, disabled: false) { active.toggle() }
-        CallToggleButton(active: active, disabled: false) { active.toggle() }
-            .controlSize(.small)
-        CallToggleButton(active: active, disabled: true) {}
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background { CallBackground() }
-}
-
-#Preview("Audio and Mute Controls") {
-    @Previewable @State var speaker = true
-    @Previewable @State var muted = false
-    VStack(spacing: 32) {
-        HStack(spacing: 32) {
-            CallControl(symbol: "speaker.wave.2.fill", title: "Audio", selected: speaker) { speaker.toggle() }
-            CallControl(symbol: "mic.slash.fill", title: "Mute", selected: muted) { muted.toggle() }
-        }
-        HStack(spacing: 32) {
-            CallControl(symbol: "speaker.wave.2.fill", title: "Audio", selected: speaker) { speaker.toggle() }
-            CallControl(symbol: "mic.slash.fill", title: "Mute", selected: muted) { muted.toggle() }
-        }
-        .controlSize(.small)
-        CallControl(symbol: "mic.slash.fill", title: "Mute", disabled: true) {}
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background { CallBackground() }
-    .preferredColorScheme(.dark)
-}
-
-#Preview("Controls Appearing") {
-    @Previewable @State var connected = false
-    VStack(spacing: 48) {
-        CallControlGroup(connected: connected) { namespace in
-            HStack(spacing: 0) {
-                CallControl(symbol: "speaker.wave.2.fill", title: "Audio", selected: true, visible: connected, namespace: namespace) {}
-                Spacer(minLength: 8)
-                CallControl(symbol: "mic.slash.fill", title: "Mute", visible: connected, namespace: namespace) {}
-            }
-        } primary: { _ in
-            CallToggleButton(active: true, disabled: false) { connected.toggle() }
-        }
-        .frame(width: 320)
-        Button(connected ? "Hide Controls" : "Show Controls") { connected.toggle() }
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background { CallBackground() }
-    .preferredColorScheme(.dark)
-}
-
-#Preview("Permission to Call — iPhone") {
-    @Previewable @State var ready = false
-    CallToggleButton(active: false, disabled: false, permissionTitle: ready ? nil : "Allow Microphone") {
-        ready.toggle()
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background { CallBackground() }
 }

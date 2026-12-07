@@ -42,20 +42,21 @@ struct ContentView: View {
                     .scaleEffect(titleScale * (isPresentingCall ? 2.0 / 3 : 1))
                     .position(x: width / 2, y: isPresentingCall ? headerHeight * 0.45 : restingTitleY)
                     .animation(reduceMotion ? nil : .smooth(duration: isPresentingCall ? 0.55 : 0.24), value: isPresentingCall)
-                (call.startedAt.map { Text($0, style: .timer) } ?? Text("00:00"))
-                    .monospacedDigit()
-                    .foregroundStyle(RetenioTheme.accent)
-                    .position(x: width / 2, y: headerHeight * 0.85)
-                    .opacity(isConnected ? 1 : 0)
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: isConnected)
-                    .accessibilityHidden(!isConnected)
-                CallVisual(active: isPresentingCall, connected: isConnected) {
-                    CallWaveform(call: call)
+                ZStack {
+                    if isConnected, let startedAt = call.startedAt {
+                        Text(startedAt, style: .timer)
+                            .monospacedDigit()
+                            .foregroundStyle(RetenioTheme.accent)
+                            .accessibilityIdentifier("call-timer")
+                            .transition(.opacity)
+                    }
                 }
-                .accessibilityValue(isConnected ? (call.isSpeaking ? "Retenio is speaking" : "Retenio is quiet") : "")
-                .frame(width: 240, height: 140)
-                .scaleEffect(min(width / 280, visualHeight / 140))
-                .position(x: width / 2, y: voiceY)
+                .position(x: width / 2, y: headerHeight * 0.85)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: isConnected)
+                CallWaveform(call: call)
+                    .frame(width: 240, height: 140)
+                    .scaleEffect(min(width / 280, visualHeight / 140))
+                    .position(x: width / 2, y: voiceY)
                 ZStack {
                     if let workStatus {
                         Text(workStatus.label)
@@ -90,17 +91,17 @@ struct ContentView: View {
                 CallControlGroup(showOrigin: permissionTitle == nil, connected: isConnected) { namespace in
                     HStack {
                         CallControl(
-                            symbol: "speaker.wave.2.fill", title: "Audio",
+                            kind: .audio,
                             selected: call.isSpeaker, visible: isConnected, namespace: namespace,
                         ) { call.toggleSpeaker() }
                         Spacer(minLength: 8)
                         ZStack {
                             CallControl(
-                                symbol: "gearshape", title: "Settings",
+                                kind: .settings,
                                 visible: !isPresentingCall && permissionTitle == nil, namespace: namespace,
                             ) { showsSettings = true }
                             CallControl(
-                                symbol: "mic.slash.fill", title: "Mute", selected: call.isMuted,
+                                kind: .mute, selected: call.isMuted,
                                 visible: isConnected, namespace: namespace,
                             ) { call.toggleMute() }
                         }
@@ -109,9 +110,10 @@ struct ContentView: View {
                 } primary: { width in
                     CallToggleButton(
                         active: isPresentingCall, disabled: requestingMicrophone || call.phase == .ending,
-                        permissionTitle: permissionTitle, expandedWidth: width, action: performPrimaryAction,
+                        permissionTitle: permissionTitle, expandedWidth: width,
+                        title: call.phase == .connecting ? "Cancel call" : (isPresentingCall ? "End call" : "Start call"),
+                        action: performPrimaryAction,
                     )
-                    .accessibilityLabel(permissionTitle ?? (call.phase == .connecting ? "Cancel call" : (isPresentingCall ? "End call" : "Start call")))
                 }
             }
         }

@@ -21,16 +21,61 @@
   ],
   "files": [
     { "kind": "folder", "path": "Retenio", "target-membership": [ "Retenio" ] },
+    { "kind": "folder", "path": "RetenioTests", "target-membership": [ "RetenioTests" ] },
+    { "kind": "folder", "path": "RetenioUITests", "target-membership": [ "RetenioUITests" ] },
     {
       "kind": "group",
       "name": "Products",
       "children": [
         { "path": "<PRODUCTS>/Retenio.app", "id": "16477A5030C3DB2E00729B8A", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/RetenioTests.xctest", "id": "A00000000000000000000001", "type": "wrapper.cfbundle", "index": false },
+        { "path": "<PRODUCTS>/RetenioUITests.xctest", "id": "A00000000000000000000002", "type": "wrapper.cfbundle", "index": false },
       ],
     },
   ],
   "targets": [
     {
+      "name": "RetenioTests",
+      "id": "A00000000000000000000011",
+      "product": "Products/RetenioTests.xctest",
+      "product-type": "bundle.unit-test",
+      "dependencies": [
+        "Retenio",
+      ],
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "build-settings": {
+        "BUNDLE_LOADER": "$(TEST_HOST)",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.albertsaniza.retenio.tests",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SWIFT_VERSION": "5.0",
+        "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/Retenio.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Retenio",
+      },
+    }, {
+      "name": "RetenioUITests",
+      "id": "A00000000000000000000012",
+      "product": "Products/RetenioUITests.xctest",
+      "product-type": "bundle.ui-testing",
+      "dependencies": [
+        "Retenio",
+      ],
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "build-settings": {
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.albertsaniza.retenio.uitests",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SWIFT_VERSION": "5.0",
+        "TEST_TARGET_NAME": "Retenio",
+      },
+    }, {
       "name": "Retenio",
       "id": "16477A4F30C3DB2E00729B8A",
       "product": "Products/Retenio.app",

@@ -27,12 +27,6 @@ struct RetenioWordmark: View {
     }
 }
 
-#Preview("Wordmark") {
-    RetenioWordmark()
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { CallBackground() }
-}
-
 extension AppTheme {
     var backgroundTop: Color {
         switch self {
