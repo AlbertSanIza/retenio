@@ -2,7 +2,9 @@ import SwiftUI
 
 struct SettingsView: View {
     @Bindable var settings = AppSettings.shared
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var showsVoiceOptions = false
+    let voicePreview: VoicePreview
 
     var body: some View {
         NavigationStack {
@@ -25,29 +27,99 @@ struct SettingsView: View {
                     .pickerStyle(.inline)
                     .labelsHidden()
                 }
+                .listRowBackground(Rectangle().fill(.fill.quaternary))
 
-                Section {
-                    Picker("Conversation voice", selection: $settings.voice) {
-                        ForEach(ConversationVoice.allCases) { voice in Text(voice.title).tag(voice) }
+                Section("Voice") {
+                    voiceOptions
+                    if voicePreview.failed {
+                        Text("Couldn’t play the voice preview.")
+                            .foregroundStyle(.secondary)
                     }
-                } header: {
-                    Text("Voice")
-                } footer: {
-                    Text(
-                        "Your choice applies to new calls."
-                    )
                 }
+                .listRowBackground(Rectangle().fill(.fill.quaternary))
             }
+            .listSectionSpacing(.compact)
+            .scrollContentBackground(.hidden)
             .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
             .preferredColorScheme(.dark)
             .tint(settings.theme.accent)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        dismiss()
-                    }
+        }
+        .presentationDetents([.medium, .fraction(0.9)])
+        .presentationBackground {
+            Color.clear.glassEffect(.regular, in: .containerRelative)
+        }
+        .presentationDragIndicator(.visible)
+        .background { SettingsSheetGlass() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { voicePreview.stop() }
+        }
+        .onDisappear { voicePreview.stop() }
+    }
+
+    private var voiceOptions: some View {
+        Button {
+            showsVoiceOptions = true
+        } label: {
+            LabeledContent("Options") {
+                HStack(spacing: 5) {
+                    Text(settings.voice.title)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.footnote.weight(.semibold))
+                        .accessibilityHidden(true)
                 }
+                .foregroundStyle(settings.theme.accent)
+            }
+            .foregroundStyle(.primary)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(settings.voice.title)
+        .popover(isPresented: $showsVoiceOptions) {
+            List {
+                Picker(
+                    "Options",
+                    selection: Binding(
+                        get: { settings.voice },
+                        set: { voice in
+                            settings.voice = voice
+                            showsVoiceOptions = false
+                        },
+                    ),
+                ) {
+                    ForEach(ConversationVoice.allCases) { voice in Text(voice.title).tag(voice) }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .frame(idealWidth: 240, idealHeight: 520)
+            .presentationCompactAdaptation(.popover)
+        }
+        .onChange(of: settings.voice) { _, voice in voicePreview.play(voice) }
+    }
+}
+
+private struct SettingsSheetGlass: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {}
+
+    final class Controller: UIViewController {
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            var host = parent
+            while let controller = host {
+                if controller.presentingViewController != nil, let sheet = controller.sheetPresentationController {
+                    // Use one backdrop for both heights so UIKit skips its default glass transition.
+                    let glass = UIGlassEffect(style: .regular)
+                    let detents = sheet.detents
+                    for detent in detents { detent.backgroundEffect = glass }
+                    sheet.detents = detents
+                    return
+                }
+                host = controller.parent
             }
         }
     }
