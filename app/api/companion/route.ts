@@ -1,20 +1,18 @@
 import { api } from '@/convex/_generated/api'
-import { tokenPattern } from '@/lib/companion/protocol'
+import { companionIdPattern } from '@/lib/companion/protocol'
 import { ConvexHttpClient } from 'convex/browser'
-import { ConvexError } from 'convex/values'
 import { z } from 'zod'
 
 const theme = z.enum(['evergreen', 'midnight', 'plum'])
-const version = z.number().int().nonnegative()
 const instruction = z.discriminatedUnion('type', [
-    z.object({ type: z.literal('pair'), pairingToken: z.string().regex(tokenPattern), theme, version }),
-    z.object({ type: z.literal('theme'), theme, version }),
+    z.object({ type: z.literal('pair'), screenId: z.string().regex(companionIdPattern), theme }),
+    z.object({ type: z.literal('theme'), theme }),
     z.object({ type: z.literal('disconnect') })
 ])
 
 export async function POST(request: Request) {
-    const deviceToken = request.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
-    if (!deviceToken) return Response.json({ error: 'Unauthorized.' }, { status: 401 })
+    const deviceId = request.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
+    if (!deviceId) return Response.json({ error: 'Unauthorized.' }, { status: 401 })
 
     const input = instruction.safeParse(await request.json().catch(() => null))
     if (!input.success) return Response.json({ error: 'Invalid companion request.' }, { status: 400 })
@@ -28,24 +26,20 @@ export async function POST(request: Request) {
         switch (message.type) {
             case 'pair':
                 await convex.mutation(api.companion.pairScreen, {
-                    deviceToken,
-                    pairingToken: message.pairingToken,
-                    theme: message.theme,
-                    version: message.version
+                    deviceId,
+                    screenId: message.screenId,
+                    theme: message.theme
                 })
                 return Response.json({ paired: true })
             case 'theme': {
-                const paired = await convex.mutation(api.companion.syncTheme, { deviceToken, theme: message.theme, version: message.version })
+                const paired = await convex.mutation(api.companion.syncTheme, { deviceId, theme: message.theme })
                 return Response.json({ paired })
             }
             case 'disconnect':
-                await convex.mutation(api.companion.unpairDevice, { deviceToken })
+                await convex.mutation(api.companion.unpairDevice, { deviceId })
                 return Response.json({ paired: false })
         }
-    } catch (error) {
-        if (error instanceof ConvexError && input.data.type === 'pair') {
-            return Response.json({ error: 'This code expired. Get a new code on the web.' }, { status: 409 })
-        }
+    } catch {
         return Response.json({ error: 'The web companion is unavailable. Try again.' }, { status: 503 })
     }
 }
