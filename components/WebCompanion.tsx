@@ -1,6 +1,7 @@
 'use client'
 
 import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import { api } from '@/convex/_generated/api'
 import { pairingPrefix, tokenPattern } from '@/lib/companion/protocol'
 import { cn } from 'cn'
@@ -54,6 +55,7 @@ export function WebCompanion() {
     const paired = state?.paired === true
     const missingScreen = state === null
     const theme = paired ? state.theme : 'evergreen'
+    const pairingCode = screen && state?.paired === false ? pairingPrefix + screen.pairingToken : undefined
 
     useEffect(() => {
         function syncSavedScreen(event: StorageEvent) {
@@ -134,21 +136,24 @@ export function WebCompanion() {
                 ) : (
                     <section className="grid w-fit max-w-full items-center justify-items-center gap-6 min-[521px]:grid-cols-[auto_auto] min-[521px]:gap-8">
                         <h1 className="text-[clamp(3.5rem,8vw,6rem)] leading-none font-semibold tracking-[-0.065em]">Retenio</h1>
-                        {screen && state?.paired === false ? (
-                            <QRCodeSVG
-                                className="aspect-square w-53 max-w-full rounded-xl"
-                                role="img"
-                                title="QR code to connect this screen to Retenio"
-                                value={pairingPrefix + screen.pairingToken}
-                                size={212}
-                                level="M"
-                                marginSize={4}
-                            />
-                        ) : (
-                            <div className="aspect-square w-53 max-w-full" role="status">
-                                <span className="sr-only">Loading pairing code…</span>
-                            </div>
-                        )}
+                        <Card className="bg-white">
+                            <CardContent>
+                                {pairingCode ? (
+                                    <QRCodeSVG
+                                        level="M"
+                                        role="img"
+                                        title="QR code to connect this screen to Retenio"
+                                        className="aspect-square w-53 max-w-full rounded-lg"
+                                        size={212}
+                                        value={pairingCode}
+                                    />
+                                ) : (
+                                    <div className="aspect-square w-53 max-w-full" role="status">
+                                        <span className="sr-only">Loading pairing code…</span>
+                                    </div>
+                                )}
+                            </CardContent>
+                        </Card>
                     </section>
                 )}
                 {error && (
