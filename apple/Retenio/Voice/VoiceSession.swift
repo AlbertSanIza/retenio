@@ -237,9 +237,9 @@ enum VoiceError: LocalizedError {
 
 struct Backend {
     #if targetEnvironment(simulator)
-        private let url = URL(string: "http://localhost:3000/api")!
+        private let url = URL(string: "http://localhost:3000/api/voice")!
     #else
-        private let url = URL(string: "https://www.retenio.app/api")!
+        private let url = URL(string: "https://www.retenio.app/api/voice")!
     #endif
     var load: (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }
 

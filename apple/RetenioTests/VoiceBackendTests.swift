@@ -6,7 +6,7 @@ import Testing
 @MainActor struct VoiceBackendTests {
     @Test func sendsOfferAndSelectedVoiceAndReadsAnswer() async throws {
         let backend = Backend { request in
-            #expect(request.url?.path == "/api")
+            #expect(request.url?.path == "/api/voice")
             #expect(request.httpMethod == "POST")
             #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
             let body = try #require(request.httpBody)
