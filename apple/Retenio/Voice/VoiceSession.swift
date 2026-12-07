@@ -8,10 +8,11 @@ protocol VoiceConnection: AnyObject {
     var onEvent: ((VoiceSession.Event) -> Void)? { get set }
     var onDisconnect: (() -> Void)? { get set }
     func connect(voice: ConversationVoice) async throws
+    func acknowledgeVoiceHangup(callIDs: [String])
     func setMuted(_ muted: Bool)
     func requestClose() -> Bool
     func disconnect()
-    func audioLevels() async -> (input: Float, output: Float)
+    func audioLevels() async -> (input: Float, output: Float, isOutputAudible: Bool)
 }
 
 @MainActor
@@ -24,6 +25,7 @@ final class VoiceSession: NSObject, VoiceConnection {
     private var peer: RTCPeerConnection?
     private var events: RTCDataChannel?
     private var microphone: RTCAudioTrack?
+    private var receivedAudio: [String: (energy: Double, duration: Double)] = [:]
     var onEvent: ((Event) -> Void)?
     var onDisconnect: (() -> Void)?
 
@@ -40,6 +42,8 @@ final class VoiceSession: NSObject, VoiceConnection {
                 let type: String?
                 let status: String?
                 let server_label: String?
+                let name: String?
+                let call_id: String?
             }
 
             struct Response: Decodable {
@@ -52,6 +56,11 @@ final class VoiceSession: NSObject, VoiceConnection {
             let response: Response?
         }
 
+        struct ServerError: Decodable {
+            let code: String?
+            let client_event_id: String?
+        }
+
         let type: String
         let delta: String?
         let start_ms: Double?
@@ -59,6 +68,8 @@ final class VoiceSession: NSObject, VoiceConnection {
         let delegation: Delegation?
         let delegation_id: String?
         let event: ResponseEvent?
+        let offset_ms: Double?
+        let error: ServerError?
     }
 
     func connect(voice: ConversationVoice) async throws {
@@ -106,8 +117,33 @@ final class VoiceSession: NSObject, VoiceConnection {
     }
 
     func requestClose() -> Bool {
+        send(Data(#"{"type":"session.close"}"#.utf8))
+    }
+
+    func acknowledgeVoiceHangup(callIDs: [String]) {
+        struct Result: Encodable {
+            struct Item: Encodable {
+                let type = "function_call_output"
+                let call_id: String
+                let output = #"{"status":"scheduled"}"#
+            }
+            let type = "response.item.create"
+            let event_id = "voice-hangup-\(UUID())"
+            let item: Item
+        }
+        // This is a terminal action. Record its result while playback drains, then close the session.
+        for id in callIDs {
+            let result = Result(item: .init(call_id: id))
+            guard let data = try? JSONEncoder().encode(result), send(data) else {
+                Self.logger.error("Could not send the voice hang-up result")
+                return
+            }
+        }
+    }
+
+    private func send(_ data: Data) -> Bool {
         guard let events, events.readyState == .open else { return false }
-        return events.sendData(RTCDataBuffer(data: Data(#"{"type":"session.close"}"#.utf8), isBinary: false))
+        return events.sendData(RTCDataBuffer(data: data, isBinary: false))
     }
 
     func disconnect() {
@@ -121,22 +157,38 @@ final class VoiceSession: NSObject, VoiceConnection {
         peer?.close()
         peer = nil
         microphone = nil
+        receivedAudio.removeAll()
     }
 
-    func audioLevels() async -> (input: Float, output: Float) {
-        guard let peer else { return (0, 0) }
+    func audioLevels() async -> (input: Float, output: Float, isOutputAudible: Bool) {
+        guard let peer else { return (0, 0, false) }
         let report = await peer.statistics()
+        guard self.peer === peer else { return (0, 0, false) }
+        let audibleRMS = 0.002
         var input: Float = 0
         var output: Float = 0
+        var isOutputAudible = false
+        var samples: [String: (energy: Double, duration: Double)] = [:]
         for stat in report.statistics.values {
-            guard stat.values["kind"] as? String == "audio",
-                let value = stat.values["audioLevel"] as? NSNumber
-            else { continue }
-            let level = min(1, sqrt(max(0, value.floatValue)))
+            guard stat.values["kind"] as? String == "audio" else { continue }
+            let level = min(1, sqrt(max(0, (stat.values["audioLevel"] as? NSNumber)?.floatValue ?? 0)))
             if stat.type == "media-source" { input = max(input, level) }
-            if stat.type == "inbound-rtp" { output = max(output, level) }
+            guard stat.type == "inbound-rtp" else { continue }
+            output = max(output, level)
+            if let energy = (stat.values["totalAudioEnergy"] as? NSNumber)?.doubleValue,
+                let duration = (stat.values["totalSamplesDuration"] as? NSNumber)?.doubleValue
+            {
+                samples[stat.id] = (energy, duration)
+                // The counters cover speech that played between two meter readings.
+                if let previous = receivedAudio[stat.id], duration > previous.duration,
+                    (energy - previous.energy) / (duration - previous.duration) > audibleRMS * audibleRMS
+                {
+                    isOutputAudible = true
+                }
+            }
         }
-        return (input, output)
+        receivedAudio = samples
+        return (input, output, isOutputAudible || Double(output * output) > audibleRMS)
     }
 }
 

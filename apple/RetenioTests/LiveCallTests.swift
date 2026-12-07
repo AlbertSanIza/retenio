@@ -73,6 +73,59 @@
             call.end()
         }
 
+        @Test func acknowledgmentErrorDoesNotUndoAHangup() async throws {
+            let connection = Connection()
+            let call = LiveCall { connection }
+            defer { call.end() }
+            call.start()
+            try await connect(call, using: connection)
+
+            try connection.emit(#"{"type":"session.delegation.created","offset_ms":1000,"delegation":{"id":"bye","target":"responses"}}"#)
+            try connection.emit(
+                #"{"type":"response.event","delegation_id":"bye","event":{"type":"response.output_item.done","item":{"id":"tool","type":"function_call","name":"end_call","call_id":"end-1"}}}"#
+            )
+            try connection.emit(#"{"type":"response.event","delegation_id":"bye","event":{"type":"response.completed"}}"#)
+            #expect(connection.acknowledgedCalls == ["end-1"])
+            try connection.emit(#"{"type":"error","error":{"client_event_id":"voice-hangup-test"}}"#)
+            try connection.emit(#"{"type":"session.output_transcript.delta","delta":"Bye for now!","end_ms":1800}"#)
+
+            connection.outputLevel = 0.5
+            let audioDeadline = ContinuousClock.now + .seconds(2)
+            while !call.isSpeaking, .now < audioDeadline { try await Task.sleep(for: .milliseconds(20)) }
+            try #require(call.isSpeaking)
+            connection.outputLevel = 0
+            let closeDeadline = ContinuousClock.now + .seconds(4)
+            while call.phase == .connected, .now < closeDeadline { try await Task.sleep(for: .milliseconds(20)) }
+            #expect(connection.closeRequests == 1)
+            #expect(call.phase == .ending)
+            #expect(call.errorMessage == nil)
+            try connection.emit(#"{"type":"session.closed"}"#)
+        }
+
+        @Test func delegationValidationFailureKeepsTheVoiceCallActive() async throws {
+            let connection = Connection()
+            let call = LiveCall { connection }
+            defer { call.end() }
+            call.start()
+            try await connect(call, using: connection)
+
+            try connection.emit(#"{"type":"session.delegation.created","delegation":{"id":"search","target":"responses"}}"#)
+            #expect(call.workStatus == .working)
+            try connection.emit(#"{"type":"error","error":{"code":"responses_validation_failed"}}"#)
+            #expect(call.phase == .connected)
+            #expect(call.workStatus == nil)
+            #expect(call.errorMessage != nil)
+            #expect(connection.closeRequests == 0)
+            try connection.emit(#"{"type":"session.output_transcript.delta","delta":"We can keep talking."}"#)
+            #expect(call.captions.assistant.text == "We can keep talking.")
+            call.end()
+            call.errorMessage = nil
+            try connection.emit(#"{"type":"error","error":{"code":"responses_validation_failed"}}"#)
+            #expect(call.phase == .ending)
+            #expect(call.errorMessage == nil)
+            try connection.emit(#"{"type":"session.closed"}"#)
+        }
+
         private func connect(_ call: LiveCall, using connection: Connection) async throws {
             let deadline = ContinuousClock.now + .seconds(3)
             while connection.voice == nil, call.isPresentingCall, .now < deadline {
@@ -88,8 +141,11 @@
             var voice: ConversationVoice?
             var muted = true
             var closeRequests = 0
+            var acknowledgedCalls: [String] = []
+            var outputLevel: Float = 0
 
             func connect(voice: ConversationVoice) async throws { self.voice = voice }
+            func acknowledgeVoiceHangup(callIDs: [String]) { acknowledgedCalls += callIDs }
             func setMuted(_ muted: Bool) { self.muted = muted }
             func requestClose() -> Bool {
                 closeRequests += 1
@@ -99,7 +155,7 @@
                 onEvent = nil
                 onDisconnect = nil
             }
-            func audioLevels() async -> (input: Float, output: Float) { (0, 0) }
+            func audioLevels() async -> (input: Float, output: Float, isOutputAudible: Bool) { (0, outputLevel, outputLevel > 0) }
             func emit(_ json: String) throws {
                 onEvent?(try JSONDecoder().decode(VoiceSession.Event.self, from: Data(json.utf8)))
             }
