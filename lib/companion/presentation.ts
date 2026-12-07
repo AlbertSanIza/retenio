@@ -8,7 +8,7 @@ export type StudyCard =
 
 export type Presentation = { through: number; card: StudyCard | null }
 export type DisplayAction = {
-    kind: 'none' | 'quiz' | 'hint' | 'answer' | 'options' | 'images' | 'clear'
+    kind: 'none' | 'quiz' | 'choices' | 'hint' | 'answer' | 'options' | 'images' | 'clear'
     turn: number
     text: string
     choices: string[]
@@ -39,7 +39,10 @@ export function applyDisplayAction(current: Presentation | undefined, action: Di
     const text = action.text.trim()
     const through = turn.end
     const previous = current?.card
-    const choices = [...new Set(action.choices.map((choice) => choice.trim()))].filter((choice) => choice.length <= 240 && wasSpoken(choice, turn)).slice(0, 6)
+    const spokenChoices = action.choices.map((choice) => choice.trim())
+    const relatedTurns =
+        action.kind === 'quiz' ? turns.filter((entry) => entry.speaker === 'retenio' && entry.start >= turn.start && entry.start <= turn.end + 4000) : [turn]
+    const choices = [...new Set(spokenChoices)].filter((choice) => choice.length <= 240 && relatedTurns.some((entry) => wasSpoken(choice, entry))).slice(0, 6)
 
     switch (action.kind) {
         case 'clear':
@@ -63,6 +66,11 @@ export function applyDisplayAction(current: Presentation | undefined, action: Di
                 return { through, card: { ...previous, choices, questionEnd: through } }
             }
             return { through, card: { kind: 'quiz', question: text, choices, questionEnd: through } }
+        case 'choices':
+            if (previous?.kind !== 'quiz' || previous.answer || choices.length <= previous.choices.length) {
+                return
+            }
+            return { through, card: { ...previous, choices, questionEnd: through } }
         case 'hint':
         case 'answer': {
             if (previous?.kind !== 'quiz' || previous.answer || text.length > 520 || !wasSpoken(text, turn)) {

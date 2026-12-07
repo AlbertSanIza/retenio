@@ -1,6 +1,5 @@
 import { ConvexError, v } from 'convex/values'
 
-import { captionTurns } from '../lib/companion/protocol'
 import type { Id } from './_generated/dataModel'
 import { query, type QueryCtx } from './_generated/server'
 
@@ -28,18 +27,7 @@ export const pair = query({
         if (!device) {
             return null
         }
-        const feed = active?.feed?.pairId === pair._id ? active.feed : undefined
-        const call =
-            active && !active.ended
-                ? {
-                      startedAt: active.issuedAt,
-                      status: feed?.status ?? ('connecting' as const),
-                      captions: feed ? captionTurns(feed.fragments) : [],
-                      sources: feed?.sources ?? [],
-                      card: feed?.presentation?.card ?? null
-                  }
-                : null
-        return { screenId: pair.screenId, theme: device.theme, pairId: pair._id, call }
+        return { screenId: pair.screenId, theme: device.theme, callStartedAt: active && !active.ended ? active.issuedAt : null }
     }
 })
 

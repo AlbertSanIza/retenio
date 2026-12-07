@@ -1,17 +1,13 @@
 import { ConvexError, v } from 'convex/values'
 
-import { callLifetime, retainFragments, sessionPattern, tokenPattern } from '../lib/companion/protocol'
-import { retainSources } from '../lib/companion/sources'
+import { callLifetime } from '../lib/companion/protocol'
 import { internal } from './_generated/api'
-import type { Id } from './_generated/dataModel'
-import { internalMutation, mutation, query, type QueryCtx } from './_generated/server'
-import { presence } from './companionAccess'
-import { connection, fragment, presentation, source } from './companionTypes'
-import { callForDevice, deviceById, pairForDevice } from './get'
+import { internalMutation, mutation, query } from './_generated/server'
+import { callForDevice, deviceById, pairForScreen } from './get'
 
 function authenticate(secret: string) {
     const expected = process.env.RETENIO_COMPANION_SECRET
-    if (!expected || !tokenPattern.test(expected) || secret !== expected) {
+    if (!expected || secret !== expected) {
         throw new ConvexError('Unauthorized.')
     }
 }
@@ -20,7 +16,7 @@ export const markCall = mutation({
     args: { secret: v.string(), deviceToken: v.string(), sessionId: v.string(), issuedAt: v.number(), ended: v.boolean() },
     handler: async (ctx, { secret, deviceToken, sessionId, issuedAt, ended }) => {
         authenticate(secret)
-        if (!sessionPattern.test(sessionId) || issuedAt + callLifetime <= Date.now()) {
+        if (issuedAt + callLifetime <= Date.now()) {
             return
         }
         const device = await deviceById(ctx, deviceToken)
@@ -33,7 +29,7 @@ export const markCall = mutation({
         }
         const call = { deviceId: device._id, sessionId, issuedAt, ended }
         if (previous) {
-            await ctx.db.patch('companionCalls', previous._id, { ...call, feed: undefined })
+            await ctx.db.patch('companionCalls', previous._id, call)
         } else {
             await ctx.db.insert('companionCalls', call)
         }
@@ -53,75 +49,12 @@ export const expireCall = internalMutation({
     }
 })
 
-export const sidebandCalls = query({
-    args: { secret: v.string() },
-    handler: async (ctx, { secret }) => {
+export const streamCall = query({
+    args: { secret: v.string(), screenId: v.string() },
+    handler: async (ctx, { secret, screenId }) => {
         authenticate(secret)
-        const calls = await ctx.db
-            .query('companionCalls')
-            .withIndex('by_ended', (q) => q.eq('ended', false))
-            .collect()
-        const active = await Promise.all(
-            calls.map(async ({ deviceId, sessionId }) => {
-                const pair = await pairForDevice(ctx, deviceId)
-                if (!pair) {
-                    return null
-                }
-                const viewers = await presence.listRoom(ctx, pair._id, true, 1)
-                return viewers.length ? { deviceId, pairId: pair._id, sessionId } : null
-            })
-        )
-        return active.filter((call) => call !== null)
-    }
-})
-
-const sidebandArgs = { secret: v.string(), deviceId: v.id('devices'), pairId: v.id('pairs'), sessionId: v.string() }
-
-async function activeCall(ctx: QueryCtx, deviceId: Id<'devices'>, pairId: Id<'pairs'>, sessionId: string) {
-    const [call, pair] = await Promise.all([callForDevice(ctx, deviceId), ctx.db.get('pairs', pairId)])
-    return call && !call.ended && call.sessionId === sessionId && pair?.deviceId === deviceId ? call : null
-}
-
-export const updateSideband = mutation({
-    args: {
-        ...sidebandArgs,
-        status: v.optional(connection),
-        fragments: v.optional(v.array(fragment)),
-        sources: v.optional(v.array(source)),
-        presentation: v.optional(presentation),
-        ended: v.optional(v.boolean())
-    },
-    handler: async (ctx, { secret, deviceId, pairId, sessionId, status, fragments, sources, presentation, ended }) => {
-        authenticate(secret)
-        const call = await activeCall(ctx, deviceId, pairId, sessionId)
-        if (!call) {
-            return
-        }
-        if (ended) {
-            await ctx.db.patch('companionCalls', call._id, { ended: true, feed: undefined })
-            return
-        }
-        const current = call.feed?.pairId === pairId ? call.feed : undefined
-        const feed = {
-            pairId,
-            status: status ?? current?.status ?? ('connecting' as const),
-            fragments: fragments ? retainFragments(current?.fragments ?? [], fragments.slice(0, 64)) : (current?.fragments ?? []),
-            sources: sources?.length ? retainSources(current?.sources ?? [], sources.slice(0, 8)) : current?.sources,
-            presentation: presentation && presentation.through >= (current?.presentation?.through ?? -1) ? presentation : current?.presentation
-        }
-        await ctx.db.patch('companionCalls', call._id, { feed })
-    }
-})
-
-export const sidebandSnapshot = query({
-    args: sidebandArgs,
-    handler: async (ctx, { secret, deviceId, pairId, sessionId }) => {
-        authenticate(secret)
-        const call = await activeCall(ctx, deviceId, pairId, sessionId)
-        if (!call) {
-            return null
-        }
-        const feed = call.feed?.pairId === pairId ? call.feed : undefined
-        return { presentation: feed?.presentation, fragments: feed?.fragments ?? [] }
+        const pair = await pairForScreen(ctx, screenId)
+        const call = pair && (await callForDevice(ctx, pair.deviceId))
+        return call && !call.ended ? { sessionId: call.sessionId, startedAt: call.issuedAt } : null
     }
 })
