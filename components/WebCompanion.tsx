@@ -59,7 +59,7 @@ export function WebCompanion({ screenId, saveScreenId }: { screenId: string; sav
                     </Button>
                 )}
                 <p className="text-sm text-muted-foreground">
-                    Screen ID <code className="font-mono">{screenId.slice(-8)}</code>
+                    ID <code className="font-mono">{screenId.slice(-8)}</code>
                 </p>
             </footer>
         </main>
