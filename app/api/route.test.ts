@@ -15,6 +15,8 @@ test('configures voice hang-up for a standard session offer', async () => {
         const request = fetch.mock.calls[0][1]
         expect(typeof request?.body).toBe('string')
         const { session } = JSON.parse(String(request?.body))
+        expect(session.instructions).toBe((await Bun.file(new URL('./prompts/conversation.md', import.meta.url)).text()).trim())
+        expect(session.delegation.responses.instructions).toBe((await Bun.file(new URL('./prompts/delegation.md', import.meta.url)).text()).trim())
         expect(session.delegation.responses.tools.map((tool: { type: string }) => tool.type)).toEqual(['web_search', 'mcp', 'function'])
         expect(session.delegation.responses.tools[2].name).toBe('end_call')
         expect(session.delegation.acknowledgement_delay_ms).toBeUndefined()
