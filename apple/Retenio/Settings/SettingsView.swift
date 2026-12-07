@@ -37,6 +37,12 @@ struct SettingsView: View {
                     }
                 }
                 .listRowBackground(Rectangle().fill(.fill.quaternary))
+
+                Section("Captions") {
+                    Toggle("Your Speech", isOn: $settings.showsUserCaptions)
+                    Toggle("Retenio’s Speech", isOn: $settings.showsRetenioCaptions)
+                }
+                .listRowBackground(Rectangle().fill(.fill.quaternary))
             }
             .listSectionSpacing(.compact)
             .scrollContentBackground(.hidden)
@@ -45,7 +51,7 @@ struct SettingsView: View {
             .preferredColorScheme(.dark)
             .tint(settings.theme.accent)
         }
-        .presentationDetents([.medium, .fraction(0.9)])
+        .presentationDetents([.fraction(0.9)])
         .presentationBackground {
             Color.clear.glassEffect(.regular, in: .containerRelative)
         }
@@ -112,7 +118,7 @@ private struct SettingsSheetGlass: UIViewControllerRepresentable {
             var host = parent
             while let controller = host {
                 if controller.presentingViewController != nil, let sheet = controller.sheetPresentationController {
-                    // Use one backdrop for both heights so UIKit skips its default glass transition.
+                    // Keep the sheet's native glass backdrop tinted by the call screen.
                     let glass = UIGlassEffect(style: .regular)
                     let detents = sheet.detents
                     for detent in detents { detent.backgroundEffect = glass }

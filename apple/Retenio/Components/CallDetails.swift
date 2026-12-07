@@ -2,6 +2,7 @@ import SwiftUI
 
 struct CallDetails: View {
     let call: LiveCall
+    private let settings = AppSettings.shared
 
     var body: some View {
         ScrollView {
@@ -10,13 +11,12 @@ struct CallDetails: View {
                     Text(title).font(.subheadline.weight(.medium))
                         .foregroundStyle(RetenioTheme.accent)
                 }
-                if !call.activity.userCaption.isEmpty {
+                if settings.showsUserCaptions && !call.activity.userCaption.isEmpty {
                     Text(call.activity.userCaption).foregroundStyle(RetenioTheme.inputVoice.opacity(0.85))
                 }
-                if !call.activity.assistantCaption.isEmpty {
+                if settings.showsRetenioCaptions && !call.activity.assistantCaption.isEmpty {
                     Text(call.activity.assistantCaption).foregroundStyle(.white)
                 }
-
             }
             .frame(maxWidth: .infinity)
             .multilineTextAlignment(.center)
